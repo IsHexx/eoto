@@ -38,6 +38,11 @@ PROHIBITED_ALIASES: list[tuple[str, str]] = [
     ("记账报税", "核算报税"),
     ("做账报税", "核算报税"),
     ("WXWork", "企业微信 / WeCom"),
+    ("卖点", "核心竞争点"),
+    ("护城河", "核心竞争点"),
+    ("杀手锏", "核心竞争点"),
+    ("AI 话术", "AI 生成消息"),
+    ("智能回复", "AI 生成消息"),
 ]
 
 # English prohibited verb patterns (perfect tenses & common phrasal verbs).
