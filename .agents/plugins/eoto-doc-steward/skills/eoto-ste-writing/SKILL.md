@@ -8,7 +8,7 @@ description: >-
 
 # eoto 受控文档编写与审查工作流
 
-本技能指导 Agent 按照 `eoto` 统一术语表与 ASD-STE100 适配规范编写、收录与审查 Markdown 文档。
+本 skill 指导 Agent 按照 `eoto` 统一术语表与 ASD-STE100 适配规范编写、收录与审查 Markdown 文档。
 
 ## 执行步骤
 

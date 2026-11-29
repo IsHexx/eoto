@@ -8,7 +8,7 @@ description: >-
 
 # eoto 受控文档编写与审查工作流（Claude Code 入口）
 
-本文件是 Claude Code 的技能入口。完整工作流存放在以下文件中：
+本文件是 Claude Code 的 skill 入口。完整工作流存放在以下文件中：
 
 - `.agents/plugins/eoto-doc-steward/skills/eoto-ste-writing/SKILL.md`
 

@@ -43,10 +43,10 @@
 
 ---
 
-## 三、Agent 技能配置
+## 三、Agent skill 配置
 
 使用 `mattpocock-skills` 插件前，读取以下配置文档：
 
-- **议题跟踪**：议题存放在 GitHub 议题中。Agent 使用 `gh` 命令行工具操作议题。见 [docs/agents/议题跟踪.md](./docs/agents/议题跟踪.md)。
+- **Issue 跟踪**：Issue 存放在 GitHub Issues 中。Agent 使用 `gh` CLI 操作 Issue。见 [docs/agents/问题跟踪.md](./docs/agents/问题跟踪.md)。
 - **分诊标签**：本仓库使用五个默认分诊标签。见 [docs/agents/分诊标签.md](./docs/agents/分诊标签.md)。
 - **领域文档**：`eoto` 只有一个领域上下文。[统一术语表](./docs/standards/统一术语表.md)是唯一术语来源。架构决策记录存放在 `docs/adr/` 中。见 [docs/agents/领域文档.md](./docs/agents/领域文档.md)。
