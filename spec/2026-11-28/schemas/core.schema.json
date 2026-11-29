@@ -657,7 +657,7 @@
       }
     },
     "ServiceTokenClaims": {
-      "description": "服务令牌的声明。eoto Core 签发，子系统之间调用时携带。",
+      "description": "服务 token 的声明。eoto Core 签发，子系统之间调用时携带。",
       "type": "object",
       "required": [
         "iss",
@@ -694,7 +694,7 @@
       }
     },
     "EmployeeTokenClaims": {
-      "description": "员工令牌的声明。eoto Core 根据协同入口平台的身份码签发。接口提供方从员工令牌中读取员工 ID 与用户角色。",
+      "description": "员工 token 的声明。eoto Core 根据协同入口平台的身份码签发。接口提供方从员工 token 中读取员工 ID 与用户角色。",
       "type": "object",
       "required": [
         "iss",

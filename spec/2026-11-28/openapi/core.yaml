@@ -24,12 +24,12 @@ paths:
     get:
       tags: [认证]
       operationId: getJwks
-      summary: 读取令牌验签公钥
-      description: 所有子系统用该公钥集校验服务令牌与员工令牌。
+      summary: 读取 token 验签 JWKS
+      description: 所有子系统用该 JWKS 校验服务 token 与员工 token。
       security: []
       responses:
         "200":
-          description: JWKS 公钥集。
+          description: JWKS。
           content:
             application/json:
               schema:
@@ -45,8 +45,8 @@ paths:
     post:
       tags: [认证]
       operationId: issueServiceToken
-      summary: 签发服务令牌
-      description: 子系统使用客户端凭证换取服务令牌。服务令牌的默认有效期为 15 分钟。
+      summary: 签发服务 token
+      description: 子系统使用客户端凭证换取服务 token。服务 token 的默认有效期为 15 分钟。
       security:
         - clientCredentials: []
       requestBody:
@@ -64,7 +64,7 @@ paths:
                     $ref: "../schemas/common.schema.json#/$defs/Subsystem"
       responses:
         "200":
-          description: 服务令牌。
+          description: 服务 token。
           content:
             application/json:
               schema:
@@ -81,10 +81,10 @@ paths:
     post:
       tags: [认证]
       operationId: createEmployeeSession
-      summary: 签发员工令牌
+      summary: 签发员工 token
       description: |
         只供 eoto Link 调用。eoto Link 校验协同入口平台的免登身份码后，提交平台用户 ID。
-        eoto Core 查找对应员工，拒绝已停用的账号，并签发员工令牌。员工令牌的默认有效期为 2 小时。
+        eoto Core 查找对应员工，拒绝已停用的账号，并签发员工 token。员工 token 的默认有效期为 2 小时。
       parameters:
         - $ref: "shared.yaml#/components/parameters/TenantId"
       requestBody:
@@ -101,7 +101,7 @@ paths:
                   type: string
       responses:
         "200":
-          description: 员工令牌。
+          description: 员工 token。
           content:
             application/json:
               schema:
@@ -121,7 +121,7 @@ paths:
       tags: [文件]
       operationId: createFileUpload
       summary: 创建文件上传
-      description: 返回文件 ID 与预签名上传地址。调用方上传文件内容后调用 completeFileUpload。
+      description: 返回文件 ID 与预签名上传 URL。调用方上传文件内容后调用 completeFileUpload。
       parameters:
         - $ref: "shared.yaml#/components/parameters/TenantId"
         - $ref: "shared.yaml#/components/parameters/EmployeeToken"
@@ -149,7 +149,7 @@ paths:
                   $ref: "../schemas/common.schema.json#/$defs/BusinessDate"
       responses:
         "201":
-          description: 文件记录与上传地址。
+          description: 文件记录与上传 URL。
           content:
             application/json:
               schema:
@@ -231,8 +231,8 @@ paths:
     get:
       tags: [文件]
       operationId: getFileDownloadUrl
-      summary: 获取文件下载地址
-      description: 返回有效期不超过 10 分钟的预签名下载地址。
+      summary: 获取文件下载 URL
+      description: 返回有效期不超过 10 分钟的预签名下载 URL。
       parameters:
         - $ref: "shared.yaml#/components/parameters/TenantId"
         - name: file_id
@@ -242,7 +242,7 @@ paths:
             $ref: "../schemas/common.schema.json#/$defs/FileId"
       responses:
         "200":
-          description: 下载地址。
+          description: 下载 URL。
           content:
             application/json:
               schema:
@@ -885,7 +885,7 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: 服务令牌。调用方子系统通过 eoto Core 的 issueServiceToken 获取。提供方校验签名、有效期与 aud。
+      description: 服务 token。调用方子系统通过 eoto Core 的 issueServiceToken 获取。提供方校验签名、有效期与 aud。
     clientCredentials:
       type: http
       scheme: basic

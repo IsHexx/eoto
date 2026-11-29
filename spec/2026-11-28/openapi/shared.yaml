@@ -11,7 +11,7 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: 服务令牌。调用方子系统通过 eoto Core 的 issueServiceToken 获取。提供方校验签名、有效期与 aud。
+      description: 服务 token。调用方子系统通过 eoto Core 的 issueServiceToken 获取。提供方校验签名、有效期与 aud。
   parameters:
     TenantId:
       name: X-Eoto-Tenant-Id
@@ -25,8 +25,8 @@ components:
       in: header
       required: false
       description: |
-        员工令牌。员工发起或主 Agent 代员工发起的操作必须携带。系统定时任务与事件处理不携带。
-        提供方从员工令牌中读取员工 ID、租户 ID 与用户角色，并校验租户 ID 与 X-Eoto-Tenant-Id 一致。
+        员工 token。员工发起或主 Agent 代员工发起的操作必须携带。系统定时任务与事件处理不携带。
+        提供方从员工 token 中读取员工 ID、租户 ID 与用户角色，并校验租户 ID 与 X-Eoto-Tenant-Id 一致。
       schema:
         type: string
     ActorSource:

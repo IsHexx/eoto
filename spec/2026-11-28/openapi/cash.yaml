@@ -362,4 +362,4 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: 服务令牌。调用方子系统通过 eoto Core 的 issueServiceToken 获取。提供方校验签名、有效期与 aud。
+      description: 服务 token。调用方子系统通过 eoto Core 的 issueServiceToken 获取。提供方校验签名、有效期与 aud。
