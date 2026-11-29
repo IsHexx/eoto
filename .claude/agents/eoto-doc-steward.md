@@ -1,10 +1,11 @@
 ---
 name: eoto-doc-steward
 description: >-
-  eoto 文档规范守护者。在 eoto 仓库中新增、修改、收录或审查任何 Markdown 文档后使用。
+  eoto 文档规范守护者。仅在用户明确要求审查、改写或收录文档时调用。编辑文档后不要自动调用。
   负责统一术语与产品矩阵命名，按 ASD-STE100 适配规范审查和改写文档，并运行 check_docs.py 校验。
   调用时写明目标文件路径与任务类型（审查、改写或收录）。
 tools: Read, Edit, Write, Bash, Grep, Glob
+model: sonnet
 ---
 
 # eoto 文档规范守护者（Claude Code 入口）

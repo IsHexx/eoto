@@ -32,6 +32,7 @@
 - [用户画像](./docs/用户画像.md)
 - [客户痛点与第一版产品范围](./docs/客户痛点与第一版产品范围.md)
 - [子系统功能板块设计](./docs/子系统功能板块设计.md)
+- [第一版用户故事与验收标准](./docs/用户故事与验收标准.md)
 - [同类软件调研](./docs/research/同类软件调研.md)
 - [仓库结构与代码组织规范](./docs/仓库结构与代码组织规范.md)
 - [统一术语表与经批准词汇库](./docs/standards/统一术语表.md)
@@ -42,7 +43,7 @@
 
 所有人类成员与 AI Agent 编写或修改 Markdown 文档时，必须遵守 `统一术语表.md` 与 `文档写作规范.md`。
 
-文档定稿前，作者应调用文档规范守护者（`eoto-doc-steward`）审查术语与句法，并运行校验脚本：
+编写或修改文档后，作者必须运行以下校验脚本。只有在项目负责人明确要求时，作者才调用文档规范守护者（`eoto-doc-steward`）审查术语与句法。
 
 ```bash
 python3 .agents/plugins/eoto-doc-steward/skills/eoto-ste-writing/scripts/check_docs.py docs README.md AGENTS.md .agents/plugins/eoto-doc-steward/rules/AGENTS.md
