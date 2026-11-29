@@ -1,0 +1,310 @@
+openapi: 3.1.0
+info:
+  title: eoto Link 对外接口
+  version: "2026-11-28"
+  description: |
+    eoto Link 提供向客户发送消息、消息模板、客户消息、员工通知与审批任务的接口。
+    员工在对话入口中导入个人微信消息时，eoto Link 校验企业已开通个人微信消息导入且客户未设置停止记录标记，然后发布 customer_message.received 事件。
+    严禁通过破解协议、注入客户端或解密本地数据库获取个人微信消息。
+servers:
+  - url: https://{host}/link
+    variables:
+      host:
+        default: api.eoto.local
+tags:
+  - name: 客户消息
+  - name: 消息模板
+  - name: 员工通知
+  - name: 审批
+paths:
+  /outbound-messages:
+    post:
+      tags: [客户消息]
+      operationId: sendOutboundMessage
+      summary: 向客户发送消息
+      description: |
+        eoto Link 按以下规则校验并发送：
+        1. kind 为 ai_generated 时，必须提供 scenario_code，且 ai_label_applied 为 true。eoto Core 负责确认场景已启用且内容属于低风险场景。
+        2. kind 为 template 时，模板状态必须为 enabled。
+        3. kind 为 reply_draft 时，必须提供状态为 approved 的 confirmation_request_id。
+        4. 企业未开通 wecom_customer_contact 时，所有客户按个人微信客户处理。
+        5. 企业微信客户由系统直接发送。个人微信客户生成 pending_manual_send 状态的消息，并通知发送人手动发送。
+        个人微信客户的发送人按 content_domain 确定：
+        - service：服务负责人。
+        - sales_arrears：销售负责人。
+        - complaint_dispute：个人微信对接人。
+        服务负责人或销售负责人不是客户的个人微信好友时，发送人为个人微信对接人。
+        eoto Link 将同一发送人当天待手动发送的消息合并为一份清单，通过协同入口平台发送。
+        调用方为 eoto Core。ERP 子系统与经营财务子系统通过 eoto Core 的 requestCustomerReminder 发起提醒。
+      x-mcp-tool: link.send_outbound_message
+      parameters:
+        - $ref: "shared.yaml#/components/parameters/TenantId"
+        - $ref: "shared.yaml#/components/parameters/ActorSource"
+        - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [customer_id, kind, content, content_domain, purpose]
+              properties:
+                customer_id:
+                  $ref: "../schemas/common.schema.json#/$defs/CustomerId"
+                kind:
+                  $ref: "../schemas/link.schema.json#/$defs/OutboundMessageKind"
+                content:
+                  type: string
+                content_domain:
+                  type: string
+                  enum: [service, sales_arrears, complaint_dispute]
+                scenario_code:
+                  type: string
+                template_id:
+                  $ref: "../schemas/common.schema.json#/$defs/MessageTemplateId"
+                template_variables:
+                  type: object
+                  additionalProperties:
+                    type: string
+                reply_draft_id:
+                  $ref: "../schemas/common.schema.json#/$defs/ReplyDraftId"
+                confirmation_request_id:
+                  $ref: "../schemas/common.schema.json#/$defs/ConfirmationRequestId"
+                ai_label_applied:
+                  type: boolean
+                purpose:
+                  $ref: "../schemas/common.schema.json#/$defs/ResourceRef"
+      responses:
+        "201":
+          description: 外发消息。企业微信客户的状态为 sent，个人微信客户的状态为 pending_manual_send。
+          content:
+            application/json:
+              schema:
+                $ref: "../schemas/link.schema.json#/$defs/OutboundMessage"
+        "400":
+          $ref: "shared.yaml#/components/responses/BadRequest"
+        "403":
+          $ref: "shared.yaml#/components/responses/Forbidden"
+        "409":
+          $ref: "shared.yaml#/components/responses/Conflict"
+  /outbound-messages/{outbound_message_id}:
+    get:
+      tags: [客户消息]
+      operationId: getOutboundMessage
+      summary: 读取外发消息
+      parameters:
+        - $ref: "shared.yaml#/components/parameters/TenantId"
+        - name: outbound_message_id
+          in: path
+          required: true
+          schema:
+            $ref: "../schemas/common.schema.json#/$defs/OutboundMessageId"
+      responses:
+        "200":
+          description: 外发消息。
+          content:
+            application/json:
+              schema:
+                $ref: "../schemas/link.schema.json#/$defs/OutboundMessage"
+        "404":
+          $ref: "shared.yaml#/components/responses/NotFound"
+  /outbound-messages/{outbound_message_id}/mark-sent:
+    post:
+      tags: [客户消息]
+      operationId: markOutboundMessageSent
+      summary: 标记已手动发送
+      description: 发送人手动发送个人微信消息后调用。只有 assigned_sender_employee_id 对应的员工可以调用。eoto Link 发布 outbound_message.sent 事件。
+      x-mcp-tool: link.mark_outbound_message_sent
+      parameters:
+        - $ref: "shared.yaml#/components/parameters/TenantId"
+        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+        - $ref: "shared.yaml#/components/parameters/ActorSource"
+        - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
+        - name: outbound_message_id
+          in: path
+          required: true
+          schema:
+            $ref: "../schemas/common.schema.json#/$defs/OutboundMessageId"
+      responses:
+        "200":
+          description: 状态为 manually_sent 的外发消息。
+          content:
+            application/json:
+              schema:
+                $ref: "../schemas/link.schema.json#/$defs/OutboundMessage"
+        "403":
+          $ref: "shared.yaml#/components/responses/Forbidden"
+        "409":
+          $ref: "shared.yaml#/components/responses/Conflict"
+  /inbound-messages/{inbound_message_id}:
+    get:
+      tags: [客户消息]
+      operationId: getInboundMessage
+      summary: 读取客户消息
+      description: eoto Core 收到 customer_message.received 事件后调用，读取消息内容并识别业务数据与风险等级。
+      parameters:
+        - $ref: "shared.yaml#/components/parameters/TenantId"
+        - name: inbound_message_id
+          in: path
+          required: true
+          schema:
+            $ref: "../schemas/common.schema.json#/$defs/InboundMessageId"
+      responses:
+        "200":
+          description: 客户消息。
+          content:
+            application/json:
+              schema:
+                $ref: "../schemas/link.schema.json#/$defs/InboundMessage"
+        "404":
+          $ref: "shared.yaml#/components/responses/NotFound"
+  /inbound-messages/{inbound_message_id}/customer:
+    put:
+      tags: [客户消息]
+      operationId: resolveInboundMessageCustomer
+      summary: 指定客户消息所属客户
+      description: 系统无法确定客户时，员工从候选客户中选择后调用。
+      x-mcp-tool: link.resolve_inbound_message_customer
+      parameters:
+        - $ref: "shared.yaml#/components/parameters/TenantId"
+        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+        - $ref: "shared.yaml#/components/parameters/ActorSource"
+        - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
+        - name: inbound_message_id
+          in: path
+          required: true
+          schema:
+            $ref: "../schemas/common.schema.json#/$defs/InboundMessageId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [customer_id]
+              properties:
+                customer_id:
+                  $ref: "../schemas/common.schema.json#/$defs/CustomerId"
+      responses:
+        "200":
+          description: 更新后的客户消息。
+          content:
+            application/json:
+              schema:
+                $ref: "../schemas/link.schema.json#/$defs/InboundMessage"
+  /message-templates:
+    get:
+      tags: [消息模板]
+      operationId: listMessageTemplates
+      summary: 查询消息模板
+      parameters:
+        - $ref: "shared.yaml#/components/parameters/TenantId"
+        - name: code
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending_confirmation, enabled, change_pending]
+      responses:
+        "200":
+          description: 消息模板列表。
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "../schemas/link.schema.json#/$defs/MessageTemplate"
+  /message-templates/{template_id}/enable-requests:
+    post:
+      tags: [消息模板]
+      operationId: requestEnableMessageTemplate
+      summary: 申请启用消息模板
+      description: 提交 message_template_enable 类型的人工确认请求，由经营者或部门负责人确认。
+      parameters:
+        - $ref: "shared.yaml#/components/parameters/TenantId"
+        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+        - $ref: "shared.yaml#/components/parameters/ActorSource"
+        - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
+        - name: template_id
+          in: path
+          required: true
+          schema:
+            $ref: "../schemas/common.schema.json#/$defs/MessageTemplateId"
+      responses:
+        "202":
+          $ref: "shared.yaml#/components/responses/ConfirmationRequired"
+  /message-templates/{template_id}/change-requests:
+    post:
+      tags: [消息模板]
+      operationId: requestChangeMessageTemplate
+      summary: 申请修改消息模板
+      description: 模板状态变为 change_pending，并提交 message_template_change 类型的人工确认请求。部门负责人修改的模板由经营者确认。确认前，系统继续使用原模板。
+      parameters:
+        - $ref: "shared.yaml#/components/parameters/TenantId"
+        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+        - $ref: "shared.yaml#/components/parameters/ActorSource"
+        - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
+        - name: template_id
+          in: path
+          required: true
+          schema:
+            $ref: "../schemas/common.schema.json#/$defs/MessageTemplateId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content:
+                  type: string
+      responses:
+        "202":
+          $ref: "shared.yaml#/components/responses/ConfirmationRequired"
+  /notifications:
+    post:
+      tags: [员工通知]
+      operationId: sendEmployeeNotification
+      summary: 向员工发送通知
+      description: 各子系统通过本接口向员工发送提醒、清单与预警。eoto Link 通过协同入口平台送达。
+      x-mcp-tool: link.send_employee_notification
+      parameters:
+        - $ref: "shared.yaml#/components/parameters/TenantId"
+        - $ref: "shared.yaml#/components/parameters/ActorSource"
+        - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/link.schema.json#/$defs/EmployeeNotification"
+      responses:
+        "202":
+          description: 通知已受理。
+  /approval-tasks:
+    post:
+      tags: [审批]
+      operationId: createApprovalTask
+      summary: 创建审批任务
+      description: 只供 eoto Core 的人工确认中心调用。eoto Link 在协同入口平台中创建审批，收到平台回调后调用 eoto Core 的 decideConfirmationRequest。
+      parameters:
+        - $ref: "shared.yaml#/components/parameters/TenantId"
+        - $ref: "shared.yaml#/components/parameters/ActorSource"
+        - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/link.schema.json#/$defs/ApprovalTask"
+      responses:
+        "201":
+          description: 已创建的审批任务，包含 platform_approval_id。
+          content:
+            application/json:
+              schema:
+                $ref: "../schemas/link.schema.json#/$defs/ApprovalTask"

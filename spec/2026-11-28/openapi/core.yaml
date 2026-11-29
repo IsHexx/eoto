@@ -1,0 +1,641 @@
+openapi: 3.1.0
+info:
+  title: eoto Core 对外接口
+  version: "2026-11-28"
+  description: |
+    eoto Core 提供员工与部门主数据、客户企业开通配置、人工确认中心、低风险场景、答复草稿、AI 生成消息记录与存量数据导入。
+    eoto Core 的主 Agent 调用其他子系统标注 x-mcp-tool 的操作，本文件的操作不作为 MCP 工具开放。
+servers:
+  - url: https://{host}/core
+    variables:
+      host:
+        default: api.eoto.local
+tags:
+  - name: 组织
+  - name: 开通配置
+  - name: 人工确认
+  - name: 客户消息
+  - name: 存量数据导入
+  - name: 经营概览
+paths:
+  /tenant:
+    get:
+      tags: [开通配置]
+      operationId: getTenant
+      summary: 读取客户企业开通配置
+      description: 返回开通日、行业模板与线下授权协议状态。其他子系统据此判断客户沟通功能是否已开通。
+      parameters:
+        - $ref: "shared.yaml#/components/parameters/TenantId"
+      responses:
+        "200":
+          description: 开通配置。
+          content:
+            application/json:
+              schema:
+                $ref: "../schemas/core.schema.json#/$defs/Tenant"
+  /employees:
+    get:
+      tags: [组织]
+      operationId: listEmployees
+      summary: 查询员工
+      parameters:
+        - $ref: "shared.yaml#/components/parameters/TenantId"
+        - name: role
+          in: query
+          schema:
+            $ref: "../schemas/core.schema.json#/$defs/EmployeeRole"
+        - name: department_id
+          in: query
+          schema:
+            $ref: "../schemas/common.schema.json#/$defs/DepartmentId"
+        - name: account_status
+          in: query
+          schema:
+            type: string
+            enum: [active, disabled]
+        - $ref: "shared.yaml#/components/parameters/Cursor"
+        - $ref: "shared.yaml#/components/parameters/Limit"
+      responses:
+        "200":
+          description: 员工列表。
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "../schemas/core.schema.json#/$defs/Employee"
+                  page:
+                    $ref: "../schemas/common.schema.json#/$defs/PageInfo"
+  /employees/{employee_id}:
+    get:
+      tags: [组织]
+      operationId: getEmployee
+      summary: 读取员工
+      parameters:
+        - $ref: "shared.yaml#/components/parameters/TenantId"
+        - name: employee_id
+          in: path
+          required: true
+          schema:
+            $ref: "../schemas/common.schema.json#/$defs/EmployeeId"
+      responses:
+        "200":
+          description: 员工。
+          content:
+            application/json:
+              schema:
+                $ref: "../schemas/core.schema.json#/$defs/Employee"
+        "404":
+          $ref: "shared.yaml#/components/responses/NotFound"
+  /employees/{employee_id}/roles:
+    put:
+      tags: [组织]
+      operationId: setEmployeeRoles
+      summary: 设置员工的用户角色
+      description: 企业管理员为员工绑定一个或多个用户角色。只能由拥有 tenant_admin 角色的员工调用。
+      parameters:
+        - $ref: "shared.yaml#/components/parameters/TenantId"
+        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+        - $ref: "shared.yaml#/components/parameters/ActorSource"
+        - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
+        - name: employee_id
+          in: path
+          required: true
+          schema:
+            $ref: "../schemas/common.schema.json#/$defs/EmployeeId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [roles]
+              properties:
+                roles:
+                  type: array
+                  minItems: 1
+                  uniqueItems: true
+                  items:
+                    $ref: "../schemas/core.schema.json#/$defs/EmployeeRole"
+      responses:
+        "200":
+          description: 更新后的员工。
+          content:
+            application/json:
+              schema:
+                $ref: "../schemas/core.schema.json#/$defs/Employee"
+        "403":
+          $ref: "shared.yaml#/components/responses/Forbidden"
+  /departments:
+    get:
+      tags: [组织]
+      operationId: listDepartments
+      summary: 查询部门
+      parameters:
+        - $ref: "shared.yaml#/components/parameters/TenantId"
+      responses:
+        "200":
+          description: 部门列表。
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "../schemas/core.schema.json#/$defs/Department"
+  /confirmation-requests:
+    post:
+      tags: [人工确认]
+      operationId: createConfirmationRequest
+      summary: 提交人工确认请求
+      description: |
+        子系统在执行需要人工确认的操作前调用。人工确认中心按 action_type、金额限额与发起人规则分配授权角色，并通过 eoto Link 的审批流发送。
+        处理结果通过 confirmation.resolved 事件返回。提交请求的子系统收到 approved 后才能执行操作。
+        员工发起的变更申请不能由发起人确认。企业中没有其他授权角色时，经营者可以确认，self_confirmation 设为 true。
+      parameters:
+        - $ref: "shared.yaml#/components/parameters/TenantId"
+        - $ref: "shared.yaml#/components/parameters/ActorSource"
+        - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action_type, target, summary]
+              properties:
+                action_type:
+                  $ref: "../schemas/core.schema.json#/$defs/ConfirmationActionType"
+                target:
+                  $ref: "../schemas/common.schema.json#/$defs/ResourceRef"
+                initiator_employee_id:
+                  $ref: "../schemas/common.schema.json#/$defs/EmployeeId"
+                summary:
+                  type: string
+                amount:
+                  $ref: "../schemas/common.schema.json#/$defs/Money"
+                evidence:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      file_id:
+                        $ref: "../schemas/common.schema.json#/$defs/FileId"
+                      inbound_message_id:
+                        $ref: "../schemas/common.schema.json#/$defs/InboundMessageId"
+                      note:
+                        type: string
+                options:
+                  type: array
+                  description: 授权角色确认时需要选择的选项，例如合同作废时保留或取消已生成的应收。
+                  items:
+                    type: object
+                    required: [key, label, choices]
+                    properties:
+                      key:
+                        type: string
+                      label:
+                        type: string
+                      choices:
+                        type: array
+                        items:
+                          type: string
+      responses:
+        "201":
+          description: 已创建的人工确认请求。
+          content:
+            application/json:
+              schema:
+                $ref: "../schemas/core.schema.json#/$defs/ConfirmationRequest"
+        "400":
+          $ref: "shared.yaml#/components/responses/BadRequest"
+  /confirmation-requests/{confirmation_request_id}:
+    get:
+      tags: [人工确认]
+      operationId: getConfirmationRequest
+      summary: 读取人工确认请求
+      parameters:
+        - $ref: "shared.yaml#/components/parameters/TenantId"
+        - name: confirmation_request_id
+          in: path
+          required: true
+          schema:
+            $ref: "../schemas/common.schema.json#/$defs/ConfirmationRequestId"
+      responses:
+        "200":
+          description: 人工确认请求。
+          content:
+            application/json:
+              schema:
+                $ref: "../schemas/core.schema.json#/$defs/ConfirmationRequest"
+        "404":
+          $ref: "shared.yaml#/components/responses/NotFound"
+  /confirmation-requests/{confirmation_request_id}/decision:
+    post:
+      tags: [人工确认]
+      operationId: decideConfirmationRequest
+      summary: 提交确认结果
+      description: eoto Link 收到协同入口平台的审批回调后调用，或由审批确认页调用。调用者必须是被分配的授权角色。
+      parameters:
+        - $ref: "shared.yaml#/components/parameters/TenantId"
+        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+        - $ref: "shared.yaml#/components/parameters/ActorSource"
+        - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
+        - name: confirmation_request_id
+          in: path
+          required: true
+          schema:
+            $ref: "../schemas/common.schema.json#/$defs/ConfirmationRequestId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision:
+                  type: string
+                  enum: [approved, rejected]
+                reason:
+                  type: string
+                decision_payload:
+                  type: object
+                  additionalProperties: true
+      responses:
+        "200":
+          description: 已处理的人工确认请求。eoto Core 同时发布 confirmation.resolved 事件。
+          content:
+            application/json:
+              schema:
+                $ref: "../schemas/core.schema.json#/$defs/ConfirmationRequest"
+        "403":
+          $ref: "shared.yaml#/components/responses/Forbidden"
+        "409":
+          $ref: "shared.yaml#/components/responses/Conflict"
+  /low-risk-scenarios:
+    get:
+      tags: [客户消息]
+      operationId: listLowRiskScenarios
+      summary: 查询低风险场景
+      parameters:
+        - $ref: "shared.yaml#/components/parameters/TenantId"
+      responses:
+        "200":
+          description: 低风险场景列表。
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "../schemas/core.schema.json#/$defs/LowRiskScenario"
+  /low-risk-scenarios/{code}/enable-requests:
+    post:
+      tags: [客户消息]
+      operationId: requestEnableLowRiskScenario
+      summary: 申请启用低风险场景
+      description: 创建 low_risk_scenario_enable 类型的人工确认请求。经营者确认后，场景变为已启用。
+      parameters:
+        - $ref: "shared.yaml#/components/parameters/TenantId"
+        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+        - $ref: "shared.yaml#/components/parameters/ActorSource"
+        - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "202":
+          $ref: "shared.yaml#/components/responses/ConfirmationRequired"
+  /low-risk-scenarios/{code}/disable:
+    post:
+      tags: [客户消息]
+      operationId: disableLowRiskScenario
+      summary: 停用低风险场景
+      description: 停用立即生效，不需要人工确认。停用后触发的提醒全部改用消息模板。
+      parameters:
+        - $ref: "shared.yaml#/components/parameters/TenantId"
+        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+        - $ref: "shared.yaml#/components/parameters/ActorSource"
+        - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 已停用的场景。
+          content:
+            application/json:
+              schema:
+                $ref: "../schemas/core.schema.json#/$defs/LowRiskScenario"
+  /customer-reminders:
+    post:
+      tags: [客户消息]
+      operationId: requestCustomerReminder
+      summary: 发起客户提醒
+      description: |
+        ERP 子系统与经营财务子系统在到达提醒时间时调用，不自行判断发送方式。eoto Core 按以下顺序选择发送方式：
+        1. 提供了 scenario_code，且经营者已启用该场景，且内容属于低风险场景时，生成带标识的 AI 生成消息，并写入 AI 生成消息记录。
+        2. 否则使用 template_code 对应的已启用消息模板。
+        3. 模板未启用时不发送，并通知经营者与部门负责人确认模板。
+        涉及金额的提醒（例如欠费提醒）只能使用消息模板，调用方不得提供 scenario_code。
+        eoto Core 调用 eoto Link 的 sendOutboundMessage 完成发送。
+      parameters:
+        - $ref: "shared.yaml#/components/parameters/TenantId"
+        - $ref: "shared.yaml#/components/parameters/ActorSource"
+        - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [customer_id, reminder_type, content_domain, template_code, purpose]
+              properties:
+                customer_id:
+                  $ref: "../schemas/common.schema.json#/$defs/CustomerId"
+                reminder_type:
+                  type: string
+                  enum: [document_collection, arrears]
+                content_domain:
+                  type: string
+                  enum: [service, sales_arrears]
+                scenario_code:
+                  type: string
+                  description: 可以使用 AI 生成消息的低风险场景。涉及金额的提醒不得提供。
+                template_code:
+                  type: string
+                template_variables:
+                  type: object
+                  additionalProperties:
+                    type: string
+                purpose:
+                  $ref: "../schemas/common.schema.json#/$defs/ResourceRef"
+      responses:
+        "201":
+          description: 已提交发送的外发消息。
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [outbound_message_id, kind, status]
+                properties:
+                  outbound_message_id:
+                    $ref: "../schemas/common.schema.json#/$defs/OutboundMessageId"
+                  kind:
+                    $ref: "../schemas/link.schema.json#/$defs/OutboundMessageKind"
+                  status:
+                    type: string
+                    enum: [sent, pending_manual_send]
+        "409":
+          $ref: "shared.yaml#/components/responses/Conflict"
+  /reply-drafts/{reply_draft_id}:
+    get:
+      tags: [客户消息]
+      operationId: getReplyDraft
+      summary: 读取答复草稿
+      parameters:
+        - $ref: "shared.yaml#/components/parameters/TenantId"
+        - name: reply_draft_id
+          in: path
+          required: true
+          schema:
+            $ref: "../schemas/common.schema.json#/$defs/ReplyDraftId"
+      responses:
+        "200":
+          description: 答复草稿。
+          content:
+            application/json:
+              schema:
+                $ref: "../schemas/core.schema.json#/$defs/ReplyDraft"
+        "404":
+          $ref: "shared.yaml#/components/responses/NotFound"
+  /ai-message-records:
+    get:
+      tags: [客户消息]
+      operationId: listAiMessageRecords
+      summary: 查询 AI 生成消息记录
+      description: 经营者抽查 AI 生成消息。
+      parameters:
+        - $ref: "shared.yaml#/components/parameters/TenantId"
+        - name: customer_id
+          in: query
+          schema:
+            $ref: "../schemas/common.schema.json#/$defs/CustomerId"
+        - name: scenario_code
+          in: query
+          schema:
+            type: string
+        - name: sent_from
+          in: query
+          schema:
+            $ref: "../schemas/common.schema.json#/$defs/BusinessDate"
+        - name: sent_to
+          in: query
+          schema:
+            $ref: "../schemas/common.schema.json#/$defs/BusinessDate"
+        - $ref: "shared.yaml#/components/parameters/Cursor"
+        - $ref: "shared.yaml#/components/parameters/Limit"
+      responses:
+        "200":
+          description: AI 生成消息记录。
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "../schemas/core.schema.json#/$defs/AiMessageRecord"
+                  page:
+                    $ref: "../schemas/common.schema.json#/$defs/PageInfo"
+  /data-imports:
+    post:
+      tags: [存量数据导入]
+      operationId: createDataImport
+      summary: 上传存量数据表格
+      description: 企业管理员上传企业现有的客户与合同表格。系统识别列名并生成字段映射，等待企业管理员确认。
+      parameters:
+        - $ref: "shared.yaml#/components/parameters/TenantId"
+        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+        - $ref: "shared.yaml#/components/parameters/ActorSource"
+        - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [file_id]
+              properties:
+                file_id:
+                  $ref: "../schemas/common.schema.json#/$defs/FileId"
+      responses:
+        "201":
+          description: 导入任务，状态为 mapping_pending。
+          content:
+            application/json:
+              schema:
+                $ref: "../schemas/core.schema.json#/$defs/DataImport"
+  /data-imports/{data_import_id}:
+    get:
+      tags: [存量数据导入]
+      operationId: getDataImport
+      summary: 读取导入任务与预览
+      parameters:
+        - $ref: "shared.yaml#/components/parameters/TenantId"
+        - name: data_import_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 导入任务。
+          content:
+            application/json:
+              schema:
+                $ref: "../schemas/core.schema.json#/$defs/DataImport"
+  /data-imports/{data_import_id}/mapping:
+    put:
+      tags: [存量数据导入]
+      operationId: confirmDataImportMapping
+      summary: 确认字段映射
+      description: 企业管理员确认或修改字段映射。系统生成导入预览，状态变为 preview_ready。
+      parameters:
+        - $ref: "shared.yaml#/components/parameters/TenantId"
+        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+        - $ref: "shared.yaml#/components/parameters/ActorSource"
+        - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
+        - name: data_import_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [column_mapping]
+              properties:
+                column_mapping:
+                  type: array
+                  items:
+                    type: object
+                    required: [source_column, target_field]
+                    properties:
+                      source_column:
+                        type: string
+                      target_field:
+                        type: string
+      responses:
+        "200":
+          description: 导入任务，状态为 preview_ready。
+          content:
+            application/json:
+              schema:
+                $ref: "../schemas/core.schema.json#/$defs/DataImport"
+  /data-imports/{data_import_id}/confirm:
+    post:
+      tags: [存量数据导入]
+      operationId: confirmDataImport
+      summary: 确认导入
+      description: |
+        企业管理员确认预览后，eoto Core 按以下顺序调用对外接口：
+        1. 调用 CRM 子系统的 importCustomersAndContracts 写入客户、合同与周期性订单。
+        2. 调用 ERP 子系统的 assignServiceOwners 写入服务负责人。
+        3. 表格包含欠费金额时，调用经营财务子系统的 createOpeningReceivableBatch 提交期初欠费。
+        企业管理员确认前，系统不写入任何数据。
+      parameters:
+        - $ref: "shared.yaml#/components/parameters/TenantId"
+        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+        - $ref: "shared.yaml#/components/parameters/ActorSource"
+        - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
+        - name: data_import_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                row_resolutions:
+                  type: array
+                  description: 企业管理员对重复客户等问题行的处理方式。
+                  items:
+                    type: object
+                    required: [row, resolution]
+                    properties:
+                      row:
+                        type: integer
+                      resolution:
+                        type: string
+                        enum: [skip, merge, fix]
+      responses:
+        "202":
+          description: 导入任务，状态为 importing。
+          content:
+            application/json:
+              schema:
+                $ref: "../schemas/core.schema.json#/$defs/DataImport"
+        "409":
+          $ref: "shared.yaml#/components/responses/Conflict"
+  /dashboard/overview:
+    get:
+      tags: [经营概览]
+      operationId: getDashboardOverview
+      summary: 读取经营概览看板
+      description: eoto Core 通过各子系统的对外接口汇总数据，不直接访问子系统数据库。调用者必须拥有查看看板的权限。
+      parameters:
+        - $ref: "shared.yaml#/components/parameters/TenantId"
+        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+      responses:
+        "200":
+          description: 看板指标。
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [as_of, customer_count, active_contract_amount, month_receivable, month_received, renewal_rate, arrears_amount, tax_filing_progress]
+                properties:
+                  as_of:
+                    $ref: "../schemas/common.schema.json#/$defs/Timestamp"
+                  customer_count:
+                    type: integer
+                  active_contract_amount:
+                    $ref: "../schemas/common.schema.json#/$defs/Money"
+                  month_receivable:
+                    $ref: "../schemas/common.schema.json#/$defs/Money"
+                  month_received:
+                    $ref: "../schemas/common.schema.json#/$defs/Money"
+                  renewal_rate:
+                    type: number
+                    minimum: 0
+                    maximum: 1
+                  arrears_amount:
+                    $ref: "../schemas/common.schema.json#/$defs/Money"
+                  tax_filing_progress:
+                    type: object
+                    properties:
+                      period:
+                        $ref: "../schemas/common.schema.json#/$defs/ServicePeriod"
+                      total:
+                        type: integer
+                      completed:
+                        type: integer
+        "403":
+          $ref: "shared.yaml#/components/responses/Forbidden"

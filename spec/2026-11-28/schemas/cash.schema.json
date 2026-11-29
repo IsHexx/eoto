@@ -1,0 +1,192 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://spec.eoto.local/2026-11-28/schemas/cash.schema.json",
+  "title": "经营财务子系统（eoto Cash）数据模型",
+  "description": "经营财务子系统持有的资金对象：回款计划、应收、资金流水、资金登记申请、期初欠费与欠费状态。只有经营财务子系统可以写入这些对象。系统只登记资金变动，严禁执行资金划转。",
+  "$defs": {
+    "CollectionInstallment": {
+      "description": "回款计划中的一期。",
+      "type": "object",
+      "required": ["sequence", "due_date", "amount", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "sequence": { "type": "integer", "minimum": 1 },
+        "due_date": { "$ref": "common.schema.json#/$defs/BusinessDate", "description": "应收日期。" },
+        "amount": { "$ref": "common.schema.json#/$defs/Money" },
+        "status": { "type": "string", "enum": ["scheduled", "receivable_created", "cancelled"] },
+        "receivable_id": { "$ref": "common.schema.json#/$defs/ReceivableId" }
+      }
+    },
+    "CollectionPlan": {
+      "description": "回款计划。订单已创建后，经营财务子系统按服务期限与收费周期生成。只为应收日期不早于开通日的期间生成。",
+      "type": "object",
+      "required": ["id", "tenant_id", "customer_id", "sales_order_id", "billing_cycle", "installments", "status", "audit"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/CollectionPlanId" },
+        "tenant_id": { "$ref": "common.schema.json#/$defs/TenantId" },
+        "customer_id": { "$ref": "common.schema.json#/$defs/CustomerId" },
+        "sales_order_id": { "$ref": "common.schema.json#/$defs/SalesOrderId" },
+        "billing_cycle": { "$ref": "common.schema.json#/$defs/BillingCycle" },
+        "installments": { "type": "array", "items": { "$ref": "#/$defs/CollectionInstallment" } },
+        "status": { "type": "string", "enum": ["active", "cancelled"] },
+        "audit": { "$ref": "common.schema.json#/$defs/AuditInfo" }
+      }
+    },
+    "ReceivableStatus": {
+      "description": "应收状态。",
+      "type": "string",
+      "enum": ["not_due", "due", "partially_paid", "paid", "overdue", "cancelled"]
+    },
+    "Receivable": {
+      "description": "应收。",
+      "type": "object",
+      "required": ["id", "tenant_id", "customer_id", "source", "due_date", "amount", "received_amount", "outstanding_amount", "status", "audit"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/ReceivableId" },
+        "tenant_id": { "$ref": "common.schema.json#/$defs/TenantId" },
+        "customer_id": { "$ref": "common.schema.json#/$defs/CustomerId" },
+        "sales_order_id": { "$ref": "common.schema.json#/$defs/SalesOrderId" },
+        "source": { "type": "string", "enum": ["collection_plan", "opening_balance"], "description": "回款计划或期初欠费。" },
+        "collection_plan_id": { "$ref": "common.schema.json#/$defs/CollectionPlanId" },
+        "due_date": { "$ref": "common.schema.json#/$defs/BusinessDate" },
+        "amount": { "$ref": "common.schema.json#/$defs/Money" },
+        "received_amount": { "$ref": "common.schema.json#/$defs/Money" },
+        "outstanding_amount": { "$ref": "common.schema.json#/$defs/Money" },
+        "status": { "$ref": "#/$defs/ReceivableStatus" },
+        "overdue_days": { "type": "integer", "minimum": 0 },
+        "audit": { "$ref": "common.schema.json#/$defs/AuditInfo" }
+      }
+    },
+    "Allocation": {
+      "description": "资金流水在应收之间的分配。",
+      "type": "object",
+      "required": ["receivable_id", "amount"],
+      "additionalProperties": false,
+      "properties": {
+        "receivable_id": { "$ref": "common.schema.json#/$defs/ReceivableId" },
+        "amount": { "$ref": "common.schema.json#/$defs/Money" }
+      }
+    },
+    "CashFlow": {
+      "description": "主数据实体：资金流水。归属经营财务子系统。只在人工确认后写入，写入后不可修改。",
+      "type": "object",
+      "required": ["id", "tenant_id", "flow_type", "customer_id", "amount", "occurred_on", "confirmation_request_id", "audit"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/CashFlowId" },
+        "tenant_id": { "$ref": "common.schema.json#/$defs/TenantId" },
+        "flow_type": { "type": "string", "enum": ["receipt", "refund"], "description": "第一版只有收款与退费。付款在第二阶段交付。" },
+        "customer_id": { "$ref": "common.schema.json#/$defs/CustomerId" },
+        "payer_name": { "type": "string", "description": "付款方名称，取自收款凭证。" },
+        "amount": { "$ref": "common.schema.json#/$defs/Money" },
+        "occurred_on": { "$ref": "common.schema.json#/$defs/BusinessDate" },
+        "allocations": { "type": "array", "items": { "$ref": "#/$defs/Allocation" } },
+        "evidence_file_ids": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/FileId" } },
+        "evidence_fingerprint": { "type": "string", "description": "凭证指纹，用于识别重复凭证。" },
+        "registration_id": { "type": "string", "pattern": "^reg_[0-9A-HJKMNP-TV-Z]{26}$" },
+        "confirmation_request_id": { "$ref": "common.schema.json#/$defs/ConfirmationRequestId" },
+        "audit": { "$ref": "common.schema.json#/$defs/AuditInfo" }
+      }
+    },
+    "CashFlowRegistration": {
+      "description": "资金登记申请。系统识别收款凭证或员工提交退费后创建。人工确认后，经营财务子系统据此写入资金流水。",
+      "type": "object",
+      "required": ["id", "tenant_id", "registration_type", "amount", "status", "audit"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^reg_[0-9A-HJKMNP-TV-Z]{26}$" },
+        "tenant_id": { "$ref": "common.schema.json#/$defs/TenantId" },
+        "registration_type": { "type": "string", "enum": ["receipt", "refund"] },
+        "payer_name": { "type": "string" },
+        "amount": { "$ref": "common.schema.json#/$defs/Money" },
+        "occurred_on": { "$ref": "common.schema.json#/$defs/BusinessDate" },
+        "evidence_file_ids": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/FileId" } },
+        "suggested_matches": {
+          "type": "array",
+          "description": "系统推荐的客户、合同与应收。",
+          "items": {
+            "type": "object",
+            "required": ["customer_id", "score"],
+            "properties": {
+              "customer_id": { "$ref": "common.schema.json#/$defs/CustomerId" },
+              "sales_order_id": { "$ref": "common.schema.json#/$defs/SalesOrderId" },
+              "receivable_ids": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/ReceivableId" } },
+              "score": { "type": "number", "minimum": 0, "maximum": 1 }
+            }
+          }
+        },
+        "customer_id": { "$ref": "common.schema.json#/$defs/CustomerId" },
+        "allocations": { "type": "array", "items": { "$ref": "#/$defs/Allocation" } },
+        "related_contract_id": { "$ref": "common.schema.json#/$defs/ContractId", "description": "退费关联的已作废合同。" },
+        "status": { "type": "string", "enum": ["recognized", "pending_confirmation", "confirmed", "rejected", "duplicate"] },
+        "confirmation_request_id": { "$ref": "common.schema.json#/$defs/ConfirmationRequestId" },
+        "cash_flow_id": { "$ref": "common.schema.json#/$defs/CashFlowId" },
+        "audit": { "$ref": "common.schema.json#/$defs/AuditInfo" }
+      }
+    },
+    "OpeningReceivableLine": {
+      "description": "期初欠费确认行。",
+      "type": "object",
+      "required": ["line_no", "customer_id", "amount", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "line_no": { "type": "integer", "minimum": 1 },
+        "customer_id": { "$ref": "common.schema.json#/$defs/CustomerId" },
+        "sales_order_id": { "$ref": "common.schema.json#/$defs/SalesOrderId" },
+        "amount": { "$ref": "common.schema.json#/$defs/Money" },
+        "original_due_date": { "$ref": "common.schema.json#/$defs/BusinessDate" },
+        "possible_duplicate_receivable_id": {
+          "$ref": "common.schema.json#/$defs/ReceivableId",
+          "description": "可能与开通日之后回款计划重复的应收。去重规则待确认。"
+        },
+        "status": { "type": "string", "enum": ["pending_confirmation", "confirmed", "rejected"] },
+        "receivable_id": { "$ref": "common.schema.json#/$defs/ReceivableId" }
+      }
+    },
+    "OpeningReceivableBatch": {
+      "description": "期初欠费批次。由存量数据导入提交，经财务人员或经营者确认后写入应收。",
+      "type": "object",
+      "required": ["id", "tenant_id", "data_import_id", "lines", "status", "audit"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^orb_[0-9A-HJKMNP-TV-Z]{26}$" },
+        "tenant_id": { "$ref": "common.schema.json#/$defs/TenantId" },
+        "data_import_id": { "type": "string", "pattern": "^imp_[0-9A-HJKMNP-TV-Z]{26}$" },
+        "lines": { "type": "array", "items": { "$ref": "#/$defs/OpeningReceivableLine" } },
+        "status": { "type": "string", "enum": ["pending_confirmation", "partially_confirmed", "confirmed", "rejected"] },
+        "confirmation_request_id": { "$ref": "common.schema.json#/$defs/ConfirmationRequestId" },
+        "audit": { "$ref": "common.schema.json#/$defs/AuditInfo" }
+      }
+    },
+    "ArrearsStatus": {
+      "description": "客户的应收与欠费状态。其他子系统通过对外接口读取并显示。",
+      "type": "object",
+      "required": ["tenant_id", "customer_id", "outstanding_amount", "overdue_amount", "arrears_flagged"],
+      "additionalProperties": false,
+      "properties": {
+        "tenant_id": { "$ref": "common.schema.json#/$defs/TenantId" },
+        "customer_id": { "$ref": "common.schema.json#/$defs/CustomerId" },
+        "outstanding_amount": { "$ref": "common.schema.json#/$defs/Money" },
+        "overdue_amount": { "$ref": "common.schema.json#/$defs/Money" },
+        "max_overdue_days": { "type": "integer", "minimum": 0 },
+        "arrears_flagged": { "type": "boolean", "description": "逾期超过欠费服务标记天数时为 true。" },
+        "flagged_since": { "$ref": "common.schema.json#/$defs/BusinessDate" }
+      }
+    },
+    "AgingRow": {
+      "description": "应收账龄中的一个客户。",
+      "type": "object",
+      "required": ["customer_id", "bucket", "overdue_amount", "max_overdue_days"],
+      "properties": {
+        "customer_id": { "$ref": "common.schema.json#/$defs/CustomerId" },
+        "bucket": { "type": "string", "description": "账龄分段编码，例如 1-30、31-60、61-90、90+。分段待确认。" },
+        "overdue_amount": { "$ref": "common.schema.json#/$defs/Money" },
+        "max_overdue_days": { "type": "integer" },
+        "sales_owner_employee_id": { "$ref": "common.schema.json#/$defs/EmployeeId" },
+        "includes_opening_balance": { "type": "boolean" }
+      }
+    }
+  }
+}

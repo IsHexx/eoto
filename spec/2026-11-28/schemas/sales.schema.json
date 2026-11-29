@@ -1,0 +1,147 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://spec.eoto.local/2026-11-28/schemas/sales.schema.json",
+  "title": "CRM 子系统（eoto Sales）数据模型",
+  "description": "CRM 子系统持有的主数据实体与业务对象：客户、合同、销售订单与续费。",
+  "$defs": {
+    "TaxpayerType": {
+      "description": "纳税人类型。",
+      "type": "string",
+      "enum": ["small_scale", "general"]
+    },
+    "CustomerContact": {
+      "description": "客户联系人，即客户方的人员。",
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "title": { "type": "string" },
+        "is_primary": { "type": "boolean" }
+      }
+    },
+    "Customer": {
+      "description": "主数据实体：客户。归属 CRM 子系统。",
+      "type": "object",
+      "required": ["id", "tenant_id", "name", "taxpayer_type", "communication_channel", "sales_owner_employee_id", "recording_stopped", "audit"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/CustomerId" },
+        "tenant_id": { "$ref": "common.schema.json#/$defs/TenantId" },
+        "name": { "type": "string", "description": "企业名称。" },
+        "unified_social_credit_code": { "type": "string" },
+        "taxpayer_type": { "$ref": "#/$defs/TaxpayerType" },
+        "contacts": { "type": "array", "items": { "$ref": "#/$defs/CustomerContact" } },
+        "communication_channel": { "$ref": "common.schema.json#/$defs/CommunicationChannel" },
+        "sales_owner_employee_id": { "$ref": "common.schema.json#/$defs/EmployeeId" },
+        "personal_wechat_contact_employee_id": {
+          "$ref": "common.schema.json#/$defs/EmployeeId",
+          "description": "个人微信对接人。沟通渠道为个人微信时必填。"
+        },
+        "personal_wechat_friend_employee_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "description": "与客户互为个人微信好友的员工。系统据此判断服务负责人或销售负责人能否手动发送消息。",
+          "items": { "$ref": "common.schema.json#/$defs/EmployeeId" }
+        },
+        "recording_stopped": {
+          "type": "boolean",
+          "description": "客户要求停止记录沟通内容时为 true。系统拒绝导入该客户的个人微信消息。"
+        },
+        "special_notes": {
+          "type": "string",
+          "description": "特殊事项。归属方待主数据模型评审确认，本契约版本暂由 CRM 子系统持有。"
+        },
+        "audit": { "$ref": "common.schema.json#/$defs/AuditInfo" }
+      }
+    },
+    "ContractStatus": {
+      "description": "合同与销售订单共用的状态。",
+      "type": "string",
+      "enum": ["pending_confirmation", "active", "expired", "voided"]
+    },
+    "OrderLine": {
+      "description": "合同与销售订单中的服务商品。",
+      "type": "object",
+      "required": ["product_id", "amount"],
+      "additionalProperties": false,
+      "properties": {
+        "product_id": { "$ref": "common.schema.json#/$defs/ProductId" },
+        "product_name": { "type": "string", "description": "下单时的商品名称快照。" },
+        "amount": { "$ref": "common.schema.json#/$defs/Money" }
+      }
+    },
+    "Contract": {
+      "description": "服务合同。签约后，CRM 子系统根据合同创建周期性订单。",
+      "type": "object",
+      "required": ["id", "tenant_id", "customer_id", "amount", "service_start_date", "service_end_date", "billing_cycle", "lines", "status", "audit"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/ContractId" },
+        "tenant_id": { "$ref": "common.schema.json#/$defs/TenantId" },
+        "customer_id": { "$ref": "common.schema.json#/$defs/CustomerId" },
+        "amount": { "$ref": "common.schema.json#/$defs/Money", "description": "合同金额。" },
+        "service_start_date": { "$ref": "common.schema.json#/$defs/BusinessDate" },
+        "service_end_date": { "$ref": "common.schema.json#/$defs/BusinessDate" },
+        "billing_cycle": { "$ref": "common.schema.json#/$defs/BillingCycle" },
+        "lines": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/OrderLine" } },
+        "status": { "$ref": "#/$defs/ContractStatus" },
+        "sales_order_id": { "$ref": "common.schema.json#/$defs/SalesOrderId" },
+        "renewed_from_contract_id": { "$ref": "common.schema.json#/$defs/ContractId" },
+        "imported": { "type": "boolean", "description": "通过存量数据导入创建时为 true。" },
+        "void_reason": { "type": "string" },
+        "void_confirmation_request_id": { "$ref": "common.schema.json#/$defs/ConfirmationRequestId" },
+        "audit": { "$ref": "common.schema.json#/$defs/AuditInfo" }
+      }
+    },
+    "SalesOrder": {
+      "description": "主数据实体：销售订单。归属 CRM 子系统。第一版只支持周期性订单。",
+      "type": "object",
+      "required": ["id", "tenant_id", "customer_id", "contract_id", "order_type", "amount", "billing_cycle", "service_start_date", "service_end_date", "lines", "status", "audit"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/SalesOrderId" },
+        "tenant_id": { "$ref": "common.schema.json#/$defs/TenantId" },
+        "customer_id": { "$ref": "common.schema.json#/$defs/CustomerId" },
+        "contract_id": { "$ref": "common.schema.json#/$defs/ContractId" },
+        "order_type": { "type": "string", "enum": ["recurring", "one_time"], "description": "第一版只允许 recurring。" },
+        "amount": { "$ref": "common.schema.json#/$defs/Money" },
+        "billing_cycle": { "$ref": "common.schema.json#/$defs/BillingCycle" },
+        "service_start_date": { "$ref": "common.schema.json#/$defs/BusinessDate" },
+        "service_end_date": { "$ref": "common.schema.json#/$defs/BusinessDate" },
+        "lines": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/OrderLine" } },
+        "status": { "$ref": "#/$defs/ContractStatus" },
+        "audit": { "$ref": "common.schema.json#/$defs/AuditInfo" }
+      }
+    },
+    "Renewal": {
+      "description": "续费跟进项。合同进入续费提醒节点后创建。",
+      "type": "object",
+      "required": ["contract_id", "tenant_id", "customer_id", "expires_on", "status", "audit"],
+      "additionalProperties": false,
+      "properties": {
+        "contract_id": { "$ref": "common.schema.json#/$defs/ContractId" },
+        "tenant_id": { "$ref": "common.schema.json#/$defs/TenantId" },
+        "customer_id": { "$ref": "common.schema.json#/$defs/CustomerId" },
+        "expires_on": { "$ref": "common.schema.json#/$defs/BusinessDate" },
+        "status": { "type": "string", "enum": ["pending_follow_up", "following_up", "renewed", "churned"] },
+        "follow_up_note": { "type": "string" },
+        "renewal_contract_id": { "$ref": "common.schema.json#/$defs/ContractId" },
+        "escalated_at": { "$ref": "common.schema.json#/$defs/Timestamp" },
+        "audit": { "$ref": "common.schema.json#/$defs/AuditInfo" }
+      }
+    },
+    "CustomerMatch": {
+      "description": "按名称匹配客户的结果。",
+      "type": "object",
+      "required": ["customer_id", "name", "score"],
+      "properties": {
+        "customer_id": { "$ref": "common.schema.json#/$defs/CustomerId" },
+        "name": { "type": "string" },
+        "score": { "type": "number", "minimum": 0, "maximum": 1 },
+        "matched_by": { "type": "string", "enum": ["exact_name", "fuzzy_name", "contact_name", "credit_code"] }
+      }
+    }
+  }
+}

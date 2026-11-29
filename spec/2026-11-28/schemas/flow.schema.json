@@ -1,0 +1,187 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://spec.eoto.local/2026-11-28/schemas/flow.schema.json",
+  "title": "ERP 子系统（eoto Flow）数据模型",
+  "description": "ERP 子系统持有的主数据实体与业务对象：商品、采购订单、服务计划、服务任务、服务负责人分配与纳税申报状态同步。",
+  "$defs": {
+    "Product": {
+      "description": "主数据实体：商品。归属 ERP 子系统。同时支持实物商品与服务类商品，服务类商品不占用库存。",
+      "type": "object",
+      "required": ["id", "tenant_id", "name", "product_type", "status", "audit"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/ProductId" },
+        "tenant_id": { "$ref": "common.schema.json#/$defs/TenantId" },
+        "name": { "type": "string" },
+        "product_type": { "type": "string", "enum": ["service", "physical"], "description": "第一版只使用 service。" },
+        "sku": { "type": "string" },
+        "unit_cost": { "$ref": "common.schema.json#/$defs/Money" },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "audit": { "$ref": "common.schema.json#/$defs/AuditInfo" }
+      }
+    },
+    "PurchaseOrder": {
+      "description": "主数据实体：采购订单。归属 ERP 子系统。第二阶段交付，本契约版本只定义标识与核心字段。",
+      "type": "object",
+      "required": ["id", "tenant_id", "supplier_name", "amount", "status", "audit"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/PurchaseOrderId" },
+        "tenant_id": { "$ref": "common.schema.json#/$defs/TenantId" },
+        "supplier_name": { "type": "string" },
+        "amount": { "$ref": "common.schema.json#/$defs/Money" },
+        "status": { "type": "string", "enum": ["draft", "submitted", "received", "cancelled"] },
+        "audit": { "$ref": "common.schema.json#/$defs/AuditInfo" }
+      }
+    },
+    "ServicePlan": {
+      "description": "服务计划。订单已创建后，ERP 子系统按订单服务期限生成。",
+      "type": "object",
+      "required": ["id", "tenant_id", "customer_id", "sales_order_id", "service_start_date", "service_end_date", "status", "audit"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/ServicePlanId" },
+        "tenant_id": { "$ref": "common.schema.json#/$defs/TenantId" },
+        "customer_id": { "$ref": "common.schema.json#/$defs/CustomerId" },
+        "sales_order_id": { "$ref": "common.schema.json#/$defs/SalesOrderId" },
+        "product_ids": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/ProductId" } },
+        "service_start_date": { "$ref": "common.schema.json#/$defs/BusinessDate" },
+        "service_end_date": { "$ref": "common.schema.json#/$defs/BusinessDate" },
+        "status": { "type": "string", "enum": ["active", "paused", "terminated"] },
+        "pause_confirmation_request_id": { "$ref": "common.schema.json#/$defs/ConfirmationRequestId" },
+        "audit": { "$ref": "common.schema.json#/$defs/AuditInfo" }
+      }
+    },
+    "ServiceOwnerAssignment": {
+      "description": "服务负责人分配记录。每个客户同一时间只有一名服务负责人。",
+      "type": "object",
+      "required": ["tenant_id", "customer_id", "service_owner_employee_id", "assigned_at", "assigned_by"],
+      "additionalProperties": false,
+      "properties": {
+        "tenant_id": { "$ref": "common.schema.json#/$defs/TenantId" },
+        "customer_id": { "$ref": "common.schema.json#/$defs/CustomerId" },
+        "service_owner_employee_id": { "$ref": "common.schema.json#/$defs/EmployeeId" },
+        "previous_owner_employee_id": { "$ref": "common.schema.json#/$defs/EmployeeId" },
+        "assigned_at": { "$ref": "common.schema.json#/$defs/Timestamp" },
+        "assigned_by": { "$ref": "common.schema.json#/$defs/Actor" }
+      }
+    },
+    "TaskNodeCode": {
+      "description": "月度服务任务的节点编码。节点内容由行业模板配置，第一版使用以下五个节点。",
+      "type": "string",
+      "enum": ["document_collection", "bookkeeping", "tax_filing", "tax_payment_confirmation", "report_delivery"]
+    },
+    "TaskNodeStatus": {
+      "description": "服务任务节点状态。各节点允许的状态见 x-allowed-by-node。",
+      "type": "string",
+      "enum": ["not_started", "pending_send", "reminded", "agreed", "pending_review", "completed", "overdue"],
+      "x-allowed-by-node": {
+        "document_collection": ["not_started", "pending_send", "reminded", "agreed", "pending_review", "completed", "overdue"],
+        "tax_filing": ["not_started", "completed", "overdue"],
+        "bookkeeping": ["not_started", "completed"],
+        "tax_payment_confirmation": ["not_started", "completed"],
+        "report_delivery": ["not_started", "completed"]
+      }
+    },
+    "TaskNode": {
+      "description": "服务任务节点。",
+      "type": "object",
+      "required": ["code", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "code": { "$ref": "#/$defs/TaskNodeCode" },
+        "status": { "$ref": "#/$defs/TaskNodeStatus" },
+        "agreed_submission_date": { "$ref": "common.schema.json#/$defs/BusinessDate", "description": "客户约定的票据提交日期。" },
+        "next_reminder_at": { "$ref": "common.schema.json#/$defs/Timestamp" },
+        "reminder_count": { "type": "integer", "minimum": 0 },
+        "delay_days": { "type": "integer", "minimum": 0, "description": "个人微信客户提醒的延迟发送天数。" },
+        "skip_reason": { "type": "string", "description": "前置节点未完成时更新本节点的原因。" },
+        "status_source": {
+          "type": "string",
+          "enum": ["customer_reply", "employee_dialog", "personal_wechat_import", "tax_filing_sync", "tax_filing_import", "schedule"],
+          "description": "最近一次状态变更的来源。"
+        },
+        "updated_at": { "$ref": "common.schema.json#/$defs/Timestamp" },
+        "updated_by": { "$ref": "common.schema.json#/$defs/Actor" }
+      }
+    },
+    "ServiceTask": {
+      "description": "月度服务任务。",
+      "type": "object",
+      "required": ["id", "tenant_id", "service_plan_id", "customer_id", "period", "service_owner_employee_id", "nodes", "arrears_flagged", "audit"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/ServiceTaskId" },
+        "tenant_id": { "$ref": "common.schema.json#/$defs/TenantId" },
+        "service_plan_id": { "$ref": "common.schema.json#/$defs/ServicePlanId" },
+        "customer_id": { "$ref": "common.schema.json#/$defs/CustomerId" },
+        "period": { "$ref": "common.schema.json#/$defs/ServicePeriod" },
+        "service_owner_employee_id": { "$ref": "common.schema.json#/$defs/EmployeeId" },
+        "nodes": { "type": "array", "items": { "$ref": "#/$defs/TaskNode" } },
+        "arrears_flagged": {
+          "type": "boolean",
+          "description": "欠费标记的显示状态。数据来源为经营财务子系统的 arrears_flag.changed 事件，ERP 子系统只显示，不判断欠费。"
+        },
+        "tax_filing_deadline": { "$ref": "common.schema.json#/$defs/BusinessDate", "description": "按行业模板征期规则计算的截止日，包含节假日顺延。" },
+        "audit": { "$ref": "common.schema.json#/$defs/AuditInfo" }
+      }
+    },
+    "NodeUpdate": {
+      "description": "单个服务任务节点的状态更新。",
+      "type": "object",
+      "required": ["service_task_id", "node_code", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "service_task_id": { "$ref": "common.schema.json#/$defs/ServiceTaskId" },
+        "node_code": { "$ref": "#/$defs/TaskNodeCode" },
+        "status": { "$ref": "#/$defs/TaskNodeStatus" },
+        "agreed_submission_date": { "$ref": "common.schema.json#/$defs/BusinessDate" },
+        "skip_reason": { "type": "string" }
+      }
+    },
+    "TaxFilingBoardRow": {
+      "description": "征期看板中一名服务负责人的统计。",
+      "type": "object",
+      "required": ["service_owner_employee_id", "total_tasks", "unfinished_tax_filing"],
+      "properties": {
+        "service_owner_employee_id": { "$ref": "common.schema.json#/$defs/EmployeeId" },
+        "total_tasks": { "type": "integer" },
+        "unfinished_tax_filing": { "type": "integer" },
+        "overdue_tax_filing": { "type": "integer" },
+        "completed_by_node": {
+          "type": "object",
+          "additionalProperties": { "type": "integer" },
+          "description": "按节点编码统计的完成数。"
+        }
+      }
+    },
+    "TaxFilingImport": {
+      "description": "纳税申报状态的同步或申报清单文件导入记录。只读取申报状态，严禁向代账 SaaS 写入任何数据。",
+      "type": "object",
+      "required": ["id", "tenant_id", "source", "period", "status", "audit"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^tfi_[0-9A-HJKMNP-TV-Z]{26}$" },
+        "tenant_id": { "$ref": "common.schema.json#/$defs/TenantId" },
+        "source": { "type": "string", "enum": ["saas_sync", "file_import"] },
+        "saas_provider": { "type": "string", "description": "已对接的代账 SaaS 编码。第一家对接对象待定。" },
+        "file_id": { "$ref": "common.schema.json#/$defs/FileId" },
+        "period": { "$ref": "common.schema.json#/$defs/ServicePeriod" },
+        "status": { "type": "string", "enum": ["pending_confirmation", "applied", "failed"] },
+        "matched": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["customer_id", "filed"],
+            "properties": {
+              "customer_id": { "$ref": "common.schema.json#/$defs/CustomerId" },
+              "filed": { "type": "boolean" }
+            }
+          }
+        },
+        "unmatched_names": { "type": "array", "items": { "type": "string" } },
+        "audit": { "$ref": "common.schema.json#/$defs/AuditInfo" }
+      }
+    }
+  }
+}

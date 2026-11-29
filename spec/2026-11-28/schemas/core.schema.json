@@ -1,0 +1,269 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://spec.eoto.local/2026-11-28/schemas/core.schema.json",
+  "title": "eoto Core 数据模型",
+  "description": "eoto Core 持有的主数据实体与业务对象：客户企业开通配置、员工、部门、低风险场景、人工确认请求、答复草稿、AI 生成消息记录与存量数据导入。",
+  "$defs": {
+    "Tenant": {
+      "description": "客户企业开通配置。",
+      "type": "object",
+      "required": ["id", "name", "collaboration_platform", "industry_template", "activated_on", "agreement", "audit"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/TenantId" },
+        "name": { "type": "string" },
+        "collaboration_platform": { "$ref": "common.schema.json#/$defs/CollaborationPlatform" },
+        "industry_template": {
+          "type": "object",
+          "required": ["code", "version"],
+          "properties": {
+            "code": { "type": "string", "description": "行业模板编码，第一版为 bookkeeping_agency。" },
+            "version": { "type": "string" }
+          }
+        },
+        "activated_on": {
+          "$ref": "common.schema.json#/$defs/BusinessDate",
+          "description": "开通日。经营财务子系统只为应收日期不早于开通日的期间生成回款计划。"
+        },
+        "agreement": {
+          "description": "线下授权协议。未签署时，客户沟通功能不可开通。",
+          "type": "object",
+          "required": ["signed", "enabled_features"],
+          "additionalProperties": false,
+          "properties": {
+            "signed": { "type": "boolean" },
+            "signed_on": { "$ref": "common.schema.json#/$defs/BusinessDate" },
+            "enabled_features": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": { "type": "string", "enum": ["wecom_customer_contact", "personal_wechat_import"] }
+            }
+          }
+        },
+        "audit": { "$ref": "common.schema.json#/$defs/AuditInfo" }
+      }
+    },
+    "EmployeeRole": {
+      "description": "客户侧用户角色。一名员工可以绑定多个用户角色。",
+      "type": "string",
+      "enum": ["owner", "sales_rep", "procurement_warehouse", "service_delivery", "finance", "department_manager", "tenant_admin"]
+    },
+    "Employee": {
+      "description": "主数据实体：员工。由 eoto Link 从协同入口平台同步，归属 eoto Core。",
+      "type": "object",
+      "required": ["id", "tenant_id", "name", "platform_user_id", "department_ids", "roles", "account_status", "audit"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/EmployeeId" },
+        "tenant_id": { "$ref": "common.schema.json#/$defs/TenantId" },
+        "name": { "type": "string" },
+        "platform_user_id": { "type": "string", "description": "协同入口平台中的用户 ID。" },
+        "department_ids": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/DepartmentId" } },
+        "position": { "type": "string", "description": "协同入口平台中的岗位名称，用于推荐用户角色。" },
+        "roles": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/EmployeeRole" } },
+        "account_status": { "type": "string", "enum": ["active", "disabled"] },
+        "audit": { "$ref": "common.schema.json#/$defs/AuditInfo" }
+      }
+    },
+    "Department": {
+      "description": "主数据实体：部门。由 eoto Link 从协同入口平台同步，归属 eoto Core。",
+      "type": "object",
+      "required": ["id", "tenant_id", "name", "platform_department_id", "audit"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/DepartmentId" },
+        "tenant_id": { "$ref": "common.schema.json#/$defs/TenantId" },
+        "name": { "type": "string" },
+        "parent_id": { "$ref": "common.schema.json#/$defs/DepartmentId" },
+        "platform_department_id": { "type": "string" },
+        "manager_employee_ids": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/EmployeeId" } },
+        "audit": { "$ref": "common.schema.json#/$defs/AuditInfo" }
+      }
+    },
+    "LowRiskScenario": {
+      "description": "低风险场景。前线部署工程师在行业模板中配置，经营者逐个启用。默认未启用。",
+      "type": "object",
+      "required": ["code", "tenant_id", "name", "description", "example_message", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "code": { "type": "string", "description": "场景编码，例如 document_collection_reminder。" },
+        "tenant_id": { "$ref": "common.schema.json#/$defs/TenantId" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "example_message": { "type": "string" },
+        "status": { "type": "string", "enum": ["disabled", "enabled"] },
+        "enabled_by": { "$ref": "common.schema.json#/$defs/EmployeeId" },
+        "enabled_at": { "$ref": "common.schema.json#/$defs/Timestamp" }
+      }
+    },
+    "ConfirmationActionType": {
+      "description": "需要人工确认的操作类型。",
+      "type": "string",
+      "enum": [
+        "payment_registration",
+        "opening_receivable",
+        "contract_void",
+        "refund_registration",
+        "service_pause",
+        "service_resume",
+        "message_template_enable",
+        "message_template_change",
+        "low_risk_scenario_enable",
+        "reply_draft_send"
+      ]
+    },
+    "ConfirmationRequest": {
+      "description": "人工确认请求。子系统提交请求，人工确认中心通过审批流分配给授权角色，并通过 confirmation.resolved 事件返回结果。",
+      "type": "object",
+      "required": ["id", "tenant_id", "action_type", "target", "summary", "assignee_role", "status", "audit"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/ConfirmationRequestId" },
+        "tenant_id": { "$ref": "common.schema.json#/$defs/TenantId" },
+        "action_type": { "$ref": "#/$defs/ConfirmationActionType" },
+        "target": {
+          "$ref": "common.schema.json#/$defs/ResourceRef",
+          "description": "待确认的业务对象，由提交请求的子系统持有。"
+        },
+        "initiator_employee_id": {
+          "$ref": "common.schema.json#/$defs/EmployeeId",
+          "description": "发起变更申请的员工。系统识别后提交的请求不填写该字段，例如收款登记。"
+        },
+        "summary": { "type": "string", "description": "向授权角色展示的操作内容。" },
+        "evidence": {
+          "type": "array",
+          "description": "确认依据，例如银行回单、导入表格或客户消息。",
+          "items": {
+            "type": "object",
+            "properties": {
+              "file_id": { "$ref": "common.schema.json#/$defs/FileId" },
+              "inbound_message_id": { "$ref": "common.schema.json#/$defs/InboundMessageId" },
+              "note": { "type": "string" }
+            }
+          }
+        },
+        "amount": { "$ref": "common.schema.json#/$defs/Money", "description": "涉及金额的操作必须填写，用于判断财务人员限额。" },
+        "assignee_role": { "$ref": "#/$defs/EmployeeRole" },
+        "assignee_employee_id": { "$ref": "common.schema.json#/$defs/EmployeeId" },
+        "self_confirmation": {
+          "type": "boolean",
+          "description": "企业中没有其他授权角色，经营者确认自己发起的申请时为 true。"
+        },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "decided_by": { "$ref": "common.schema.json#/$defs/EmployeeId" },
+        "decided_at": { "$ref": "common.schema.json#/$defs/Timestamp" },
+        "decision_reason": { "type": "string" },
+        "decision_payload": {
+          "type": "object",
+          "description": "授权角色在确认时提交的选项，例如合同作废时选择保留或取消已生成的应收。",
+          "additionalProperties": true
+        },
+        "remind_count": { "type": "integer", "minimum": 0 },
+        "audit": { "$ref": "common.schema.json#/$defs/AuditInfo" }
+      }
+    },
+    "ReplyDraftCategory": {
+      "description": "答复草稿的内容类别，决定授权角色。",
+      "type": "string",
+      "enum": ["sales", "service", "complaint_dispute", "unknown"],
+      "x-assignee-rule": {
+        "sales": "销售负责人：报价、折扣、合同条款与续费",
+        "service": "服务负责人：税额、税务意见、服务暂停、服务进度与未启用场景中的客户回复",
+        "complaint_dispute": "经营者：投诉与纠纷，包括金额异议",
+        "unknown": "经营者"
+      }
+    },
+    "ReplyDraft": {
+      "description": "答复草稿。系统只能为高风险内容生成答复草稿，经人工确认后才能发送。",
+      "type": "object",
+      "required": ["id", "tenant_id", "customer_id", "category", "content", "status", "audit"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/ReplyDraftId" },
+        "tenant_id": { "$ref": "common.schema.json#/$defs/TenantId" },
+        "customer_id": { "$ref": "common.schema.json#/$defs/CustomerId" },
+        "category": { "$ref": "#/$defs/ReplyDraftCategory" },
+        "content": { "type": "string" },
+        "source_inbound_message_id": { "$ref": "common.schema.json#/$defs/InboundMessageId" },
+        "related": { "$ref": "common.schema.json#/$defs/ResourceRef" },
+        "confirmation_request_id": { "$ref": "common.schema.json#/$defs/ConfirmationRequestId" },
+        "status": { "type": "string", "enum": ["pending_confirmation", "confirmed", "sent", "rejected"] },
+        "outbound_message_id": { "$ref": "common.schema.json#/$defs/OutboundMessageId" },
+        "reject_reason": { "type": "string" },
+        "audit": { "$ref": "common.schema.json#/$defs/AuditInfo" }
+      }
+    },
+    "AiMessageRecord": {
+      "description": "AI 生成消息记录。经营者可以随时抽查。",
+      "type": "object",
+      "required": ["outbound_message_id", "tenant_id", "customer_id", "scenario_code", "content", "basis", "ai_label", "delivery_mode", "created_at"],
+      "additionalProperties": false,
+      "properties": {
+        "outbound_message_id": { "$ref": "common.schema.json#/$defs/OutboundMessageId" },
+        "tenant_id": { "$ref": "common.schema.json#/$defs/TenantId" },
+        "customer_id": { "$ref": "common.schema.json#/$defs/CustomerId" },
+        "scenario_code": { "type": "string" },
+        "content": { "type": "string" },
+        "basis": {
+          "type": "array",
+          "description": "生成依据，例如服务任务节点与客户消息。",
+          "items": { "$ref": "common.schema.json#/$defs/ResourceRef" }
+        },
+        "ai_label": { "type": "string", "description": "消息中添加的 AI 生成内容标识。" },
+        "delivery_mode": { "type": "string", "enum": ["direct", "manual"] },
+        "sent_at": { "$ref": "common.schema.json#/$defs/Timestamp" },
+        "created_at": { "$ref": "common.schema.json#/$defs/Timestamp" }
+      }
+    },
+    "DataImport": {
+      "description": "存量数据导入任务。eoto Core 编排导入流程，客户与合同写入 CRM 子系统，期初欠费写入经营财务子系统。",
+      "type": "object",
+      "required": ["id", "tenant_id", "file_id", "status", "audit"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^imp_[0-9A-HJKMNP-TV-Z]{26}$" },
+        "tenant_id": { "$ref": "common.schema.json#/$defs/TenantId" },
+        "file_id": { "$ref": "common.schema.json#/$defs/FileId" },
+        "status": {
+          "type": "string",
+          "enum": ["mapping_pending", "preview_ready", "importing", "completed", "failed", "cancelled"]
+        },
+        "column_mapping": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["source_column", "target_field"],
+            "properties": {
+              "source_column": { "type": "string" },
+              "target_field": { "type": "string", "description": "目标字段路径，例如 customer.name、contract.amount。" }
+            }
+          }
+        },
+        "summary": {
+          "type": "object",
+          "properties": {
+            "total_rows": { "type": "integer" },
+            "valid_rows": { "type": "integer" },
+            "invalid_rows": { "type": "integer" },
+            "duplicate_rows": { "type": "integer" },
+            "opening_receivable_rows": { "type": "integer" }
+          }
+        },
+        "row_issues": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["row", "issue"],
+            "properties": {
+              "row": { "type": "integer" },
+              "issue": { "type": "string", "enum": ["missing_required_field", "duplicate_customer", "invalid_value"] },
+              "field": { "type": "string" },
+              "resolution": { "type": "string", "enum": ["skip", "merge", "fix"] }
+            }
+          }
+        },
+        "audit": { "$ref": "common.schema.json#/$defs/AuditInfo" }
+      }
+    }
+  }
+}
