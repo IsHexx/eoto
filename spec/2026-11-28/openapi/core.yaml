@@ -3,7 +3,7 @@ info:
   title: eoto Core 对外接口
   version: "2026-11-28"
   description: |
-    eoto Core 提供员工与部门主数据、客户企业开通配置、人工确认中心、低风险场景、答复草稿、AI 生成消息记录与存量数据导入。
+    eoto Core 提供员工与部门主数据、客户企业开通配置、认证、文件存储、人工确认中心、低风险场景、答复草稿、AI 生成消息记录与存量数据导入。
     eoto Core 的主 Agent 调用其他子系统标注 x-mcp-tool 的操作，本文件的操作不作为 MCP 工具开放。
 servers:
   - url: https://{host}/core
@@ -17,7 +17,245 @@ tags:
   - name: 客户消息
   - name: 存量数据导入
   - name: 经营概览
+  - name: 认证
+  - name: 文件
 paths:
+  /auth/jwks.json:
+    get:
+      tags: [认证]
+      operationId: getJwks
+      summary: 读取令牌验签公钥
+      description: 所有子系统用该公钥集校验服务令牌与员工令牌。
+      security: []
+      responses:
+        "200":
+          description: JWKS 公钥集。
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [keys]
+                properties:
+                  keys:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+  /auth/service-tokens:
+    post:
+      tags: [认证]
+      operationId: issueServiceToken
+      summary: 签发服务令牌
+      description: 子系统使用客户端凭证换取服务令牌。服务令牌的默认有效期为 15 分钟。
+      security:
+        - clientCredentials: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [audience]
+              properties:
+                audience:
+                  type: array
+                  minItems: 1
+                  items:
+                    $ref: "../schemas/common.schema.json#/$defs/Subsystem"
+      responses:
+        "200":
+          description: 服务令牌。
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [access_token, expires_in]
+                properties:
+                  access_token:
+                    type: string
+                  expires_in:
+                    type: integer
+        "401":
+          description: 客户端凭证无效。
+  /auth/employee-sessions:
+    post:
+      tags: [认证]
+      operationId: createEmployeeSession
+      summary: 签发员工令牌
+      description: |
+        只供 eoto Link 调用。eoto Link 校验协同入口平台的免登身份码后，提交平台用户 ID。
+        eoto Core 查找对应员工，拒绝已停用的账号，并签发员工令牌。员工令牌的默认有效期为 2 小时。
+      parameters:
+        - $ref: "shared.yaml#/components/parameters/TenantId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [platform, platform_user_id]
+              properties:
+                platform:
+                  $ref: "../schemas/common.schema.json#/$defs/CollaborationPlatform"
+                platform_user_id:
+                  type: string
+      responses:
+        "200":
+          description: 员工令牌。
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [employee_token, expires_in, claims]
+                properties:
+                  employee_token:
+                    type: string
+                  expires_in:
+                    type: integer
+                  claims:
+                    $ref: "../schemas/core.schema.json#/$defs/EmployeeTokenClaims"
+        "403":
+          $ref: "shared.yaml#/components/responses/Forbidden"
+  /files:
+    post:
+      tags: [文件]
+      operationId: createFileUpload
+      summary: 创建文件上传
+      description: 返回文件 ID 与预签名上传地址。调用方上传文件内容后调用 completeFileUpload。
+      parameters:
+        - $ref: "shared.yaml#/components/parameters/TenantId"
+        - $ref: "shared.yaml#/components/parameters/EmployeeToken"
+        - $ref: "shared.yaml#/components/parameters/ActorSource"
+        - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [filename, content_type, size_bytes, purpose]
+              properties:
+                filename:
+                  type: string
+                content_type:
+                  type: string
+                size_bytes:
+                  type: integer
+                  minimum: 1
+                purpose:
+                  type: string
+                  enum: [data_import, chat_import, payment_evidence, tax_filing_list, other]
+                retention_until:
+                  $ref: "../schemas/common.schema.json#/$defs/BusinessDate"
+      responses:
+        "201":
+          description: 文件记录与上传地址。
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [file, upload_url, upload_expires_at]
+                properties:
+                  file:
+                    $ref: "../schemas/core.schema.json#/$defs/FileObject"
+                  upload_url:
+                    type: string
+                    format: uri
+                  upload_expires_at:
+                    $ref: "../schemas/common.schema.json#/$defs/Timestamp"
+  /files/{file_id}:
+    get:
+      tags: [文件]
+      operationId: getFile
+      summary: 读取文件信息
+      parameters:
+        - $ref: "shared.yaml#/components/parameters/TenantId"
+        - name: file_id
+          in: path
+          required: true
+          schema:
+            $ref: "../schemas/common.schema.json#/$defs/FileId"
+      responses:
+        "200":
+          description: 文件信息，包含 SHA-256 摘要。
+          content:
+            application/json:
+              schema:
+                $ref: "../schemas/core.schema.json#/$defs/FileObject"
+        "404":
+          $ref: "shared.yaml#/components/responses/NotFound"
+    delete:
+      tags: [文件]
+      operationId: deleteFile
+      summary: 删除文件
+      description: 只有上传方子系统可以删除文件。eoto Link 在客户停止记录或原始消息到期时调用。
+      parameters:
+        - $ref: "shared.yaml#/components/parameters/TenantId"
+        - $ref: "shared.yaml#/components/parameters/ActorSource"
+        - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
+        - name: file_id
+          in: path
+          required: true
+          schema:
+            $ref: "../schemas/common.schema.json#/$defs/FileId"
+      responses:
+        "204":
+          description: 文件已删除。
+        "403":
+          $ref: "shared.yaml#/components/responses/Forbidden"
+  /files/{file_id}/complete:
+    post:
+      tags: [文件]
+      operationId: completeFileUpload
+      summary: 完成文件上传
+      description: eoto Core 校验文件大小，计算 SHA-256 摘要，并将状态设为 available。
+      parameters:
+        - $ref: "shared.yaml#/components/parameters/TenantId"
+        - $ref: "shared.yaml#/components/parameters/ActorSource"
+        - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
+        - name: file_id
+          in: path
+          required: true
+          schema:
+            $ref: "../schemas/common.schema.json#/$defs/FileId"
+      responses:
+        "200":
+          description: 可用的文件。
+          content:
+            application/json:
+              schema:
+                $ref: "../schemas/core.schema.json#/$defs/FileObject"
+        "409":
+          $ref: "shared.yaml#/components/responses/Conflict"
+  /files/{file_id}/download-url:
+    get:
+      tags: [文件]
+      operationId: getFileDownloadUrl
+      summary: 获取文件下载地址
+      description: 返回有效期不超过 10 分钟的预签名下载地址。
+      parameters:
+        - $ref: "shared.yaml#/components/parameters/TenantId"
+        - name: file_id
+          in: path
+          required: true
+          schema:
+            $ref: "../schemas/common.schema.json#/$defs/FileId"
+      responses:
+        "200":
+          description: 下载地址。
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [download_url, expires_at]
+                properties:
+                  download_url:
+                    type: string
+                    format: uri
+                  expires_at:
+                    $ref: "../schemas/common.schema.json#/$defs/Timestamp"
+        "404":
+          $ref: "shared.yaml#/components/responses/NotFound"
   /tenant:
     get:
       tags: [开通配置]
@@ -99,7 +337,7 @@ paths:
       description: 企业管理员为员工绑定一个或多个用户角色。只能由拥有 tenant_admin 角色的员工调用。
       parameters:
         - $ref: "shared.yaml#/components/parameters/TenantId"
-        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+        - $ref: "shared.yaml#/components/parameters/EmployeeToken"
         - $ref: "shared.yaml#/components/parameters/ActorSource"
         - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
         - name: employee_id
@@ -241,7 +479,7 @@ paths:
       description: eoto Link 收到协同入口平台的审批回调后调用，或由审批确认页调用。调用者必须是被分配的授权角色。
       parameters:
         - $ref: "shared.yaml#/components/parameters/TenantId"
-        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+        - $ref: "shared.yaml#/components/parameters/EmployeeToken"
         - $ref: "shared.yaml#/components/parameters/ActorSource"
         - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
         - name: confirmation_request_id
@@ -300,7 +538,7 @@ paths:
       description: 创建 low_risk_scenario_enable 类型的人工确认请求。经营者确认后，场景变为已启用。
       parameters:
         - $ref: "shared.yaml#/components/parameters/TenantId"
-        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+        - $ref: "shared.yaml#/components/parameters/EmployeeToken"
         - $ref: "shared.yaml#/components/parameters/ActorSource"
         - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
         - name: code
@@ -319,7 +557,7 @@ paths:
       description: 停用立即生效，不需要人工确认。停用后触发的提醒全部改用消息模板。
       parameters:
         - $ref: "shared.yaml#/components/parameters/TenantId"
-        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+        - $ref: "shared.yaml#/components/parameters/EmployeeToken"
         - $ref: "shared.yaml#/components/parameters/ActorSource"
         - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
         - name: code
@@ -465,7 +703,7 @@ paths:
       description: 企业管理员上传企业现有的客户与合同表格。系统识别列名并生成字段映射，等待企业管理员确认。
       parameters:
         - $ref: "shared.yaml#/components/parameters/TenantId"
-        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+        - $ref: "shared.yaml#/components/parameters/EmployeeToken"
         - $ref: "shared.yaml#/components/parameters/ActorSource"
         - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
       requestBody:
@@ -512,7 +750,7 @@ paths:
       description: 企业管理员确认或修改字段映射。系统生成导入预览，状态变为 preview_ready。
       parameters:
         - $ref: "shared.yaml#/components/parameters/TenantId"
-        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+        - $ref: "shared.yaml#/components/parameters/EmployeeToken"
         - $ref: "shared.yaml#/components/parameters/ActorSource"
         - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
         - name: data_import_id
@@ -558,7 +796,7 @@ paths:
         企业管理员确认前，系统不写入任何数据。
       parameters:
         - $ref: "shared.yaml#/components/parameters/TenantId"
-        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+        - $ref: "shared.yaml#/components/parameters/EmployeeToken"
         - $ref: "shared.yaml#/components/parameters/ActorSource"
         - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
         - name: data_import_id
@@ -602,7 +840,7 @@ paths:
       description: eoto Core 通过各子系统的对外接口汇总数据，不直接访问子系统数据库。调用者必须拥有查看看板的权限。
       parameters:
         - $ref: "shared.yaml#/components/parameters/TenantId"
-        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+        - $ref: "shared.yaml#/components/parameters/EmployeeToken"
       responses:
         "200":
           description: 看板指标。
@@ -639,3 +877,16 @@ paths:
                         type: integer
         "403":
           $ref: "shared.yaml#/components/responses/Forbidden"
+security:
+  - serviceToken: []
+components:
+  securitySchemes:
+    serviceToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: 服务令牌。调用方子系统通过 eoto Core 的 issueServiceToken 获取。提供方校验签名、有效期与 aud。
+    clientCredentials:
+      type: http
+      scheme: basic
+      description: 子系统的客户端 ID 与客户端密钥。只用于 issueServiceToken。

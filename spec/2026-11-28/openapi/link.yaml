@@ -117,7 +117,7 @@ paths:
       x-mcp-tool: link.mark_outbound_message_sent
       parameters:
         - $ref: "shared.yaml#/components/parameters/TenantId"
-        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+        - $ref: "shared.yaml#/components/parameters/EmployeeToken"
         - $ref: "shared.yaml#/components/parameters/ActorSource"
         - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
         - name: outbound_message_id
@@ -167,7 +167,7 @@ paths:
       x-mcp-tool: link.resolve_inbound_message_customer
       parameters:
         - $ref: "shared.yaml#/components/parameters/TenantId"
-        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+        - $ref: "shared.yaml#/components/parameters/EmployeeToken"
         - $ref: "shared.yaml#/components/parameters/ActorSource"
         - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
         - name: inbound_message_id
@@ -225,7 +225,7 @@ paths:
       description: 提交 message_template_enable 类型的人工确认请求，由经营者或部门负责人确认。
       parameters:
         - $ref: "shared.yaml#/components/parameters/TenantId"
-        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+        - $ref: "shared.yaml#/components/parameters/EmployeeToken"
         - $ref: "shared.yaml#/components/parameters/ActorSource"
         - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
         - name: template_id
@@ -244,7 +244,7 @@ paths:
       description: 模板状态变为 change_pending，并提交 message_template_change 类型的人工确认请求。部门负责人修改的模板由经营者确认。确认前，系统继续使用原模板。
       parameters:
         - $ref: "shared.yaml#/components/parameters/TenantId"
-        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+        - $ref: "shared.yaml#/components/parameters/EmployeeToken"
         - $ref: "shared.yaml#/components/parameters/ActorSource"
         - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
         - name: template_id
@@ -308,3 +308,12 @@ paths:
             application/json:
               schema:
                 $ref: "../schemas/link.schema.json#/$defs/ApprovalTask"
+security:
+  - serviceToken: []
+components:
+  securitySchemes:
+    serviceToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: 服务令牌。调用方子系统通过 eoto Core 的 issueServiceToken 获取。提供方校验签名、有效期与 aud。

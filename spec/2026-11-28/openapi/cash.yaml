@@ -162,7 +162,7 @@ paths:
       x-mcp-tool: cash.create_receipt_registration
       parameters:
         - $ref: "shared.yaml#/components/parameters/TenantId"
-        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+        - $ref: "shared.yaml#/components/parameters/EmployeeToken"
         - $ref: "shared.yaml#/components/parameters/ActorSource"
         - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
       requestBody:
@@ -222,7 +222,7 @@ paths:
       x-mcp-tool: cash.submit_cash_flow_registration
       parameters:
         - $ref: "shared.yaml#/components/parameters/TenantId"
-        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+        - $ref: "shared.yaml#/components/parameters/EmployeeToken"
         - $ref: "shared.yaml#/components/parameters/ActorSource"
         - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
         - name: registration_id
@@ -262,7 +262,7 @@ paths:
       x-mcp-tool: cash.create_refund_registration
       parameters:
         - $ref: "shared.yaml#/components/parameters/TenantId"
-        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+        - $ref: "shared.yaml#/components/parameters/EmployeeToken"
         - $ref: "shared.yaml#/components/parameters/ActorSource"
         - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
       requestBody:
@@ -296,7 +296,7 @@ paths:
         企业中没有员工拥有财务人员角色时，由经营者确认。确认前，经营财务子系统不写入应收。
       parameters:
         - $ref: "shared.yaml#/components/parameters/TenantId"
-        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+        - $ref: "shared.yaml#/components/parameters/EmployeeToken"
         - $ref: "shared.yaml#/components/parameters/ActorSource"
         - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
       requestBody:
@@ -354,3 +354,12 @@ paths:
                 $ref: "../schemas/cash.schema.json#/$defs/OpeningReceivableBatch"
         "404":
           $ref: "shared.yaml#/components/responses/NotFound"
+security:
+  - serviceToken: []
+components:
+  securitySchemes:
+    serviceToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: 服务令牌。调用方子系统通过 eoto Core 的 issueServiceToken 获取。提供方校验签名、有效期与 aud。

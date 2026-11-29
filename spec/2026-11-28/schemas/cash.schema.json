@@ -84,7 +84,7 @@
         "occurred_on": { "$ref": "common.schema.json#/$defs/BusinessDate" },
         "allocations": { "type": "array", "items": { "$ref": "#/$defs/Allocation" } },
         "evidence_file_ids": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/FileId" } },
-        "evidence_fingerprint": { "type": "string", "description": "凭证指纹，用于识别重复凭证。" },
+        "evidence_fingerprint": { "type": "string", "description": "凭证指纹，取自 eoto Core 文件信息中的 SHA-256 摘要，用于识别重复凭证。" },
         "registration_id": { "type": "string", "pattern": "^reg_[0-9A-HJKMNP-TV-Z]{26}$" },
         "confirmation_request_id": { "$ref": "common.schema.json#/$defs/ConfirmationRequestId" },
         "audit": { "$ref": "common.schema.json#/$defs/AuditInfo" }

@@ -6,6 +6,12 @@ info:
     所有子系统对外接口共用的参数、请求头与错误响应。
     本文件只包含 components，不定义路径。
 components:
+  securitySchemes:
+    serviceToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: 服务令牌。调用方子系统通过 eoto Core 的 issueServiceToken 获取。提供方校验签名、有效期与 aud。
   parameters:
     TenantId:
       name: X-Eoto-Tenant-Id
@@ -14,13 +20,15 @@ components:
       description: 客户企业（租户）ID。每个请求必须携带。
       schema:
         $ref: "../schemas/common.schema.json#/$defs/TenantId"
-    ActorEmployeeId:
-      name: X-Eoto-Actor-Employee-Id
+    EmployeeToken:
+      name: X-Eoto-Employee-Token
       in: header
       required: false
-      description: 发起操作的员工 ID。系统或 Agent 发起时不填写。
+      description: |
+        员工令牌。员工发起或主 Agent 代员工发起的操作必须携带。系统定时任务与事件处理不携带。
+        提供方从员工令牌中读取员工 ID、租户 ID 与用户角色，并校验租户 ID 与 X-Eoto-Tenant-Id 一致。
       schema:
-        $ref: "../schemas/common.schema.json#/$defs/EmployeeId"
+        type: string
     ActorSource:
       name: X-Eoto-Actor-Source
       in: header

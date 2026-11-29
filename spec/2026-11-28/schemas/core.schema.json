@@ -7,18 +7,40 @@
     "Tenant": {
       "description": "客户企业开通配置。",
       "type": "object",
-      "required": ["id", "name", "collaboration_platform", "industry_template", "activated_on", "agreement", "audit"],
+      "required": [
+        "id",
+        "name",
+        "collaboration_platform",
+        "industry_template",
+        "activated_on",
+        "agreement",
+        "audit"
+      ],
       "additionalProperties": false,
       "properties": {
-        "id": { "$ref": "common.schema.json#/$defs/TenantId" },
-        "name": { "type": "string" },
-        "collaboration_platform": { "$ref": "common.schema.json#/$defs/CollaborationPlatform" },
+        "id": {
+          "$ref": "common.schema.json#/$defs/TenantId"
+        },
+        "name": {
+          "type": "string"
+        },
+        "collaboration_platform": {
+          "$ref": "common.schema.json#/$defs/CollaborationPlatform"
+        },
         "industry_template": {
           "type": "object",
-          "required": ["code", "version"],
+          "required": [
+            "code",
+            "version"
+          ],
           "properties": {
-            "code": { "type": "string", "description": "行业模板编码，第一版为 bookkeeping_agency。" },
-            "version": { "type": "string" }
+            "code": {
+              "type": "string",
+              "description": "行业模板编码，第一版为 bookkeeping_agency。"
+            },
+            "version": {
+              "type": "string"
+            }
           }
         },
         "activated_on": {
@@ -28,72 +50,186 @@
         "agreement": {
           "description": "线下授权协议。未签署时，客户沟通功能不可开通。",
           "type": "object",
-          "required": ["signed", "enabled_features"],
+          "required": [
+            "signed",
+            "enabled_features"
+          ],
           "additionalProperties": false,
           "properties": {
-            "signed": { "type": "boolean" },
-            "signed_on": { "$ref": "common.schema.json#/$defs/BusinessDate" },
+            "signed": {
+              "type": "boolean"
+            },
+            "signed_on": {
+              "$ref": "common.schema.json#/$defs/BusinessDate"
+            },
             "enabled_features": {
               "type": "array",
               "uniqueItems": true,
-              "items": { "type": "string", "enum": ["wecom_customer_contact", "personal_wechat_import"] }
+              "items": {
+                "type": "string",
+                "enum": [
+                  "wecom_customer_contact",
+                  "personal_wechat_import"
+                ]
+              }
             }
           }
         },
-        "audit": { "$ref": "common.schema.json#/$defs/AuditInfo" }
+        "audit": {
+          "$ref": "common.schema.json#/$defs/AuditInfo"
+        }
       }
     },
     "EmployeeRole": {
       "description": "客户侧用户角色。一名员工可以绑定多个用户角色。",
       "type": "string",
-      "enum": ["owner", "sales_rep", "procurement_warehouse", "service_delivery", "finance", "department_manager", "tenant_admin"]
+      "enum": [
+        "owner",
+        "sales_rep",
+        "procurement_warehouse",
+        "service_delivery",
+        "finance",
+        "department_manager",
+        "tenant_admin"
+      ]
     },
     "Employee": {
       "description": "主数据实体：员工。由 eoto Link 从协同入口平台同步，归属 eoto Core。",
       "type": "object",
-      "required": ["id", "tenant_id", "name", "platform_user_id", "department_ids", "roles", "account_status", "audit"],
+      "required": [
+        "id",
+        "tenant_id",
+        "name",
+        "platform_user_id",
+        "department_ids",
+        "roles",
+        "account_status",
+        "audit"
+      ],
       "additionalProperties": false,
       "properties": {
-        "id": { "$ref": "common.schema.json#/$defs/EmployeeId" },
-        "tenant_id": { "$ref": "common.schema.json#/$defs/TenantId" },
-        "name": { "type": "string" },
-        "platform_user_id": { "type": "string", "description": "协同入口平台中的用户 ID。" },
-        "department_ids": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/DepartmentId" } },
-        "position": { "type": "string", "description": "协同入口平台中的岗位名称，用于推荐用户角色。" },
-        "roles": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/EmployeeRole" } },
-        "account_status": { "type": "string", "enum": ["active", "disabled"] },
-        "audit": { "$ref": "common.schema.json#/$defs/AuditInfo" }
+        "id": {
+          "$ref": "common.schema.json#/$defs/EmployeeId"
+        },
+        "tenant_id": {
+          "$ref": "common.schema.json#/$defs/TenantId"
+        },
+        "name": {
+          "type": "string"
+        },
+        "platform_user_id": {
+          "type": "string",
+          "description": "协同入口平台中的用户 ID。"
+        },
+        "department_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/DepartmentId"
+          }
+        },
+        "position": {
+          "type": "string",
+          "description": "协同入口平台中的岗位名称，用于推荐用户角色。"
+        },
+        "roles": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/EmployeeRole"
+          }
+        },
+        "account_status": {
+          "type": "string",
+          "enum": [
+            "active",
+            "disabled"
+          ]
+        },
+        "audit": {
+          "$ref": "common.schema.json#/$defs/AuditInfo"
+        }
       }
     },
     "Department": {
       "description": "主数据实体：部门。由 eoto Link 从协同入口平台同步，归属 eoto Core。",
       "type": "object",
-      "required": ["id", "tenant_id", "name", "platform_department_id", "audit"],
+      "required": [
+        "id",
+        "tenant_id",
+        "name",
+        "platform_department_id",
+        "audit"
+      ],
       "additionalProperties": false,
       "properties": {
-        "id": { "$ref": "common.schema.json#/$defs/DepartmentId" },
-        "tenant_id": { "$ref": "common.schema.json#/$defs/TenantId" },
-        "name": { "type": "string" },
-        "parent_id": { "$ref": "common.schema.json#/$defs/DepartmentId" },
-        "platform_department_id": { "type": "string" },
-        "manager_employee_ids": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/EmployeeId" } },
-        "audit": { "$ref": "common.schema.json#/$defs/AuditInfo" }
+        "id": {
+          "$ref": "common.schema.json#/$defs/DepartmentId"
+        },
+        "tenant_id": {
+          "$ref": "common.schema.json#/$defs/TenantId"
+        },
+        "name": {
+          "type": "string"
+        },
+        "parent_id": {
+          "$ref": "common.schema.json#/$defs/DepartmentId"
+        },
+        "platform_department_id": {
+          "type": "string"
+        },
+        "manager_employee_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/EmployeeId"
+          }
+        },
+        "audit": {
+          "$ref": "common.schema.json#/$defs/AuditInfo"
+        }
       }
     },
     "LowRiskScenario": {
       "description": "低风险场景。前线部署工程师在行业模板中配置，经营者逐个启用。默认未启用。",
       "type": "object",
-      "required": ["code", "tenant_id", "name", "description", "example_message", "status"],
+      "required": [
+        "code",
+        "tenant_id",
+        "name",
+        "description",
+        "example_message",
+        "status"
+      ],
       "additionalProperties": false,
       "properties": {
-        "code": { "type": "string", "description": "场景编码，例如 document_collection_reminder。" },
-        "tenant_id": { "$ref": "common.schema.json#/$defs/TenantId" },
-        "name": { "type": "string" },
-        "description": { "type": "string" },
-        "example_message": { "type": "string" },
-        "status": { "type": "string", "enum": ["disabled", "enabled"] },
-        "enabled_by": { "$ref": "common.schema.json#/$defs/EmployeeId" },
-        "enabled_at": { "$ref": "common.schema.json#/$defs/Timestamp" }
+        "code": {
+          "type": "string",
+          "description": "场景编码，例如 document_collection_reminder。"
+        },
+        "tenant_id": {
+          "$ref": "common.schema.json#/$defs/TenantId"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "example_message": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "disabled",
+            "enabled"
+          ]
+        },
+        "enabled_by": {
+          "$ref": "common.schema.json#/$defs/EmployeeId"
+        },
+        "enabled_at": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        }
       }
     },
     "ConfirmationActionType": {
@@ -115,12 +251,27 @@
     "ConfirmationRequest": {
       "description": "人工确认请求。子系统提交请求，人工确认中心通过审批流分配给授权角色，并通过 confirmation.resolved 事件返回结果。",
       "type": "object",
-      "required": ["id", "tenant_id", "action_type", "target", "summary", "assignee_role", "status", "audit"],
+      "required": [
+        "id",
+        "tenant_id",
+        "action_type",
+        "target",
+        "summary",
+        "assignee_role",
+        "status",
+        "audit"
+      ],
       "additionalProperties": false,
       "properties": {
-        "id": { "$ref": "common.schema.json#/$defs/ConfirmationRequestId" },
-        "tenant_id": { "$ref": "common.schema.json#/$defs/TenantId" },
-        "action_type": { "$ref": "#/$defs/ConfirmationActionType" },
+        "id": {
+          "$ref": "common.schema.json#/$defs/ConfirmationRequestId"
+        },
+        "tenant_id": {
+          "$ref": "common.schema.json#/$defs/TenantId"
+        },
+        "action_type": {
+          "$ref": "#/$defs/ConfirmationActionType"
+        },
         "target": {
           "$ref": "common.schema.json#/$defs/ResourceRef",
           "description": "待确认的业务对象，由提交请求的子系统持有。"
@@ -129,43 +280,82 @@
           "$ref": "common.schema.json#/$defs/EmployeeId",
           "description": "发起变更申请的员工。系统识别后提交的请求不填写该字段，例如收款登记。"
         },
-        "summary": { "type": "string", "description": "向授权角色展示的操作内容。" },
+        "summary": {
+          "type": "string",
+          "description": "向授权角色展示的操作内容。"
+        },
         "evidence": {
           "type": "array",
           "description": "确认依据，例如银行回单、导入表格或客户消息。",
           "items": {
             "type": "object",
             "properties": {
-              "file_id": { "$ref": "common.schema.json#/$defs/FileId" },
-              "inbound_message_id": { "$ref": "common.schema.json#/$defs/InboundMessageId" },
-              "note": { "type": "string" }
+              "file_id": {
+                "$ref": "common.schema.json#/$defs/FileId"
+              },
+              "inbound_message_id": {
+                "$ref": "common.schema.json#/$defs/InboundMessageId"
+              },
+              "note": {
+                "type": "string"
+              }
             }
           }
         },
-        "amount": { "$ref": "common.schema.json#/$defs/Money", "description": "涉及金额的操作必须填写，用于判断财务人员限额。" },
-        "assignee_role": { "$ref": "#/$defs/EmployeeRole" },
-        "assignee_employee_id": { "$ref": "common.schema.json#/$defs/EmployeeId" },
+        "amount": {
+          "$ref": "common.schema.json#/$defs/Money",
+          "description": "涉及金额的操作必须填写，用于判断财务人员限额。"
+        },
+        "assignee_role": {
+          "$ref": "#/$defs/EmployeeRole"
+        },
+        "assignee_employee_id": {
+          "$ref": "common.schema.json#/$defs/EmployeeId"
+        },
         "self_confirmation": {
           "type": "boolean",
           "description": "企业中没有其他授权角色，经营者确认自己发起的申请时为 true。"
         },
-        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
-        "decided_by": { "$ref": "common.schema.json#/$defs/EmployeeId" },
-        "decided_at": { "$ref": "common.schema.json#/$defs/Timestamp" },
-        "decision_reason": { "type": "string" },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "approved",
+            "rejected"
+          ]
+        },
+        "decided_by": {
+          "$ref": "common.schema.json#/$defs/EmployeeId"
+        },
+        "decided_at": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "decision_reason": {
+          "type": "string"
+        },
         "decision_payload": {
           "type": "object",
           "description": "授权角色在确认时提交的选项，例如合同作废时选择保留或取消已生成的应收。",
           "additionalProperties": true
         },
-        "remind_count": { "type": "integer", "minimum": 0 },
-        "audit": { "$ref": "common.schema.json#/$defs/AuditInfo" }
+        "remind_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "audit": {
+          "$ref": "common.schema.json#/$defs/AuditInfo"
+        }
       }
     },
     "ReplyDraftCategory": {
       "description": "答复草稿的内容类别，决定授权角色。",
       "type": "string",
-      "enum": ["sales", "service", "complaint_dispute", "unknown"],
+      "enum": [
+        "sales",
+        "service",
+        "complaint_dispute",
+        "unknown"
+      ],
       "x-assignee-rule": {
         "sales": "销售负责人：报价、折扣、合同条款与续费",
         "service": "服务负责人：税额、税务意见、服务暂停、服务进度与未启用场景中的客户回复",
@@ -176,93 +366,373 @@
     "ReplyDraft": {
       "description": "答复草稿。系统只能为高风险内容生成答复草稿，经人工确认后才能发送。",
       "type": "object",
-      "required": ["id", "tenant_id", "customer_id", "category", "content", "status", "audit"],
+      "required": [
+        "id",
+        "tenant_id",
+        "customer_id",
+        "category",
+        "content",
+        "status",
+        "audit"
+      ],
       "additionalProperties": false,
       "properties": {
-        "id": { "$ref": "common.schema.json#/$defs/ReplyDraftId" },
-        "tenant_id": { "$ref": "common.schema.json#/$defs/TenantId" },
-        "customer_id": { "$ref": "common.schema.json#/$defs/CustomerId" },
-        "category": { "$ref": "#/$defs/ReplyDraftCategory" },
-        "content": { "type": "string" },
-        "source_inbound_message_id": { "$ref": "common.schema.json#/$defs/InboundMessageId" },
-        "related": { "$ref": "common.schema.json#/$defs/ResourceRef" },
-        "confirmation_request_id": { "$ref": "common.schema.json#/$defs/ConfirmationRequestId" },
-        "status": { "type": "string", "enum": ["pending_confirmation", "confirmed", "sent", "rejected"] },
-        "outbound_message_id": { "$ref": "common.schema.json#/$defs/OutboundMessageId" },
-        "reject_reason": { "type": "string" },
-        "audit": { "$ref": "common.schema.json#/$defs/AuditInfo" }
+        "id": {
+          "$ref": "common.schema.json#/$defs/ReplyDraftId"
+        },
+        "tenant_id": {
+          "$ref": "common.schema.json#/$defs/TenantId"
+        },
+        "customer_id": {
+          "$ref": "common.schema.json#/$defs/CustomerId"
+        },
+        "category": {
+          "$ref": "#/$defs/ReplyDraftCategory"
+        },
+        "content": {
+          "type": "string"
+        },
+        "source_inbound_message_id": {
+          "$ref": "common.schema.json#/$defs/InboundMessageId"
+        },
+        "related": {
+          "$ref": "common.schema.json#/$defs/ResourceRef"
+        },
+        "confirmation_request_id": {
+          "$ref": "common.schema.json#/$defs/ConfirmationRequestId"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending_confirmation",
+            "confirmed",
+            "sent",
+            "rejected"
+          ]
+        },
+        "outbound_message_id": {
+          "$ref": "common.schema.json#/$defs/OutboundMessageId"
+        },
+        "reject_reason": {
+          "type": "string"
+        },
+        "audit": {
+          "$ref": "common.schema.json#/$defs/AuditInfo"
+        }
       }
     },
     "AiMessageRecord": {
       "description": "AI 生成消息记录。经营者可以随时抽查。",
       "type": "object",
-      "required": ["outbound_message_id", "tenant_id", "customer_id", "scenario_code", "content", "basis", "ai_label", "delivery_mode", "created_at"],
+      "required": [
+        "outbound_message_id",
+        "tenant_id",
+        "customer_id",
+        "scenario_code",
+        "content",
+        "basis",
+        "ai_label",
+        "delivery_mode",
+        "created_at"
+      ],
       "additionalProperties": false,
       "properties": {
-        "outbound_message_id": { "$ref": "common.schema.json#/$defs/OutboundMessageId" },
-        "tenant_id": { "$ref": "common.schema.json#/$defs/TenantId" },
-        "customer_id": { "$ref": "common.schema.json#/$defs/CustomerId" },
-        "scenario_code": { "type": "string" },
-        "content": { "type": "string" },
+        "outbound_message_id": {
+          "$ref": "common.schema.json#/$defs/OutboundMessageId"
+        },
+        "tenant_id": {
+          "$ref": "common.schema.json#/$defs/TenantId"
+        },
+        "customer_id": {
+          "$ref": "common.schema.json#/$defs/CustomerId"
+        },
+        "scenario_code": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        },
         "basis": {
           "type": "array",
           "description": "生成依据，例如服务任务节点与客户消息。",
-          "items": { "$ref": "common.schema.json#/$defs/ResourceRef" }
+          "items": {
+            "$ref": "common.schema.json#/$defs/ResourceRef"
+          }
         },
-        "ai_label": { "type": "string", "description": "消息中添加的 AI 生成内容标识。" },
-        "delivery_mode": { "type": "string", "enum": ["direct", "manual"] },
-        "sent_at": { "$ref": "common.schema.json#/$defs/Timestamp" },
-        "created_at": { "$ref": "common.schema.json#/$defs/Timestamp" }
+        "ai_label": {
+          "type": "string",
+          "description": "消息中添加的 AI 生成内容标识。"
+        },
+        "delivery_mode": {
+          "type": "string",
+          "enum": [
+            "direct",
+            "manual"
+          ]
+        },
+        "sent_at": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "created_at": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        }
       }
     },
     "DataImport": {
       "description": "存量数据导入任务。eoto Core 编排导入流程，客户与合同写入 CRM 子系统，期初欠费写入经营财务子系统。",
       "type": "object",
-      "required": ["id", "tenant_id", "file_id", "status", "audit"],
+      "required": [
+        "id",
+        "tenant_id",
+        "file_id",
+        "status",
+        "audit"
+      ],
       "additionalProperties": false,
       "properties": {
-        "id": { "type": "string", "pattern": "^imp_[0-9A-HJKMNP-TV-Z]{26}$" },
-        "tenant_id": { "$ref": "common.schema.json#/$defs/TenantId" },
-        "file_id": { "$ref": "common.schema.json#/$defs/FileId" },
+        "id": {
+          "type": "string",
+          "pattern": "^imp_[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "tenant_id": {
+          "$ref": "common.schema.json#/$defs/TenantId"
+        },
+        "file_id": {
+          "$ref": "common.schema.json#/$defs/FileId"
+        },
         "status": {
           "type": "string",
-          "enum": ["mapping_pending", "preview_ready", "importing", "completed", "failed", "cancelled"]
+          "enum": [
+            "mapping_pending",
+            "preview_ready",
+            "importing",
+            "completed",
+            "failed",
+            "cancelled"
+          ]
         },
         "column_mapping": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["source_column", "target_field"],
+            "required": [
+              "source_column",
+              "target_field"
+            ],
             "properties": {
-              "source_column": { "type": "string" },
-              "target_field": { "type": "string", "description": "目标字段路径，例如 customer.name、contract.amount。" }
+              "source_column": {
+                "type": "string"
+              },
+              "target_field": {
+                "type": "string",
+                "description": "目标字段路径，例如 customer.name、contract.amount。"
+              }
             }
           }
         },
         "summary": {
           "type": "object",
           "properties": {
-            "total_rows": { "type": "integer" },
-            "valid_rows": { "type": "integer" },
-            "invalid_rows": { "type": "integer" },
-            "duplicate_rows": { "type": "integer" },
-            "opening_receivable_rows": { "type": "integer" }
+            "total_rows": {
+              "type": "integer"
+            },
+            "valid_rows": {
+              "type": "integer"
+            },
+            "invalid_rows": {
+              "type": "integer"
+            },
+            "duplicate_rows": {
+              "type": "integer"
+            },
+            "opening_receivable_rows": {
+              "type": "integer"
+            }
           }
         },
         "row_issues": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["row", "issue"],
+            "required": [
+              "row",
+              "issue"
+            ],
             "properties": {
-              "row": { "type": "integer" },
-              "issue": { "type": "string", "enum": ["missing_required_field", "duplicate_customer", "invalid_value"] },
-              "field": { "type": "string" },
-              "resolution": { "type": "string", "enum": ["skip", "merge", "fix"] }
+              "row": {
+                "type": "integer"
+              },
+              "issue": {
+                "type": "string",
+                "enum": [
+                  "missing_required_field",
+                  "duplicate_customer",
+                  "invalid_value"
+                ]
+              },
+              "field": {
+                "type": "string"
+              },
+              "resolution": {
+                "type": "string",
+                "enum": [
+                  "skip",
+                  "merge",
+                  "fix"
+                ]
+              }
             }
           }
         },
-        "audit": { "$ref": "common.schema.json#/$defs/AuditInfo" }
+        "audit": {
+          "$ref": "common.schema.json#/$defs/AuditInfo"
+        }
+      }
+    },
+    "FileObject": {
+      "description": "文件。eoto Core 统一存储上传文件，例如导入表格、聊天截图、聊天记录文件、银行回单与申报清单。",
+      "type": "object",
+      "required": [
+        "id",
+        "tenant_id",
+        "filename",
+        "content_type",
+        "purpose",
+        "uploaded_by_subsystem",
+        "status",
+        "audit"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/FileId"
+        },
+        "tenant_id": {
+          "$ref": "common.schema.json#/$defs/TenantId"
+        },
+        "filename": {
+          "type": "string"
+        },
+        "content_type": {
+          "type": "string"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "文件摘要。经营财务子系统据此识别重复凭证。"
+        },
+        "purpose": {
+          "type": "string",
+          "enum": [
+            "data_import",
+            "chat_import",
+            "payment_evidence",
+            "tax_filing_list",
+            "other"
+          ]
+        },
+        "uploaded_by_subsystem": {
+          "$ref": "common.schema.json#/$defs/Subsystem",
+          "description": "上传方子系统。只有上传方子系统可以删除文件。"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending_upload",
+            "available",
+            "deleted"
+          ]
+        },
+        "retention_until": {
+          "$ref": "common.schema.json#/$defs/BusinessDate",
+          "description": "保存期限。到期后 eoto Core 删除文件内容。"
+        },
+        "audit": {
+          "$ref": "common.schema.json#/$defs/AuditInfo"
+        }
+      }
+    },
+    "ServiceTokenClaims": {
+      "description": "服务令牌的声明。eoto Core 签发，子系统之间调用时携带。",
+      "type": "object",
+      "required": [
+        "iss",
+        "sub",
+        "aud",
+        "exp",
+        "iat",
+        "token_type"
+      ],
+      "properties": {
+        "iss": {
+          "const": "eoto-core"
+        },
+        "sub": {
+          "$ref": "common.schema.json#/$defs/Subsystem",
+          "description": "调用方子系统。"
+        },
+        "aud": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/Subsystem"
+          },
+          "description": "允许调用的提供方子系统。"
+        },
+        "exp": {
+          "type": "integer"
+        },
+        "iat": {
+          "type": "integer"
+        },
+        "token_type": {
+          "const": "service"
+        }
+      }
+    },
+    "EmployeeTokenClaims": {
+      "description": "员工令牌的声明。eoto Core 根据协同入口平台的身份码签发。接口提供方从员工令牌中读取员工 ID 与用户角色。",
+      "type": "object",
+      "required": [
+        "iss",
+        "sub",
+        "tenant_id",
+        "roles",
+        "exp",
+        "iat",
+        "token_type"
+      ],
+      "properties": {
+        "iss": {
+          "const": "eoto-core"
+        },
+        "sub": {
+          "$ref": "common.schema.json#/$defs/EmployeeId"
+        },
+        "tenant_id": {
+          "$ref": "common.schema.json#/$defs/TenantId"
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EmployeeRole"
+          }
+        },
+        "platform": {
+          "$ref": "common.schema.json#/$defs/CollaborationPlatform"
+        },
+        "exp": {
+          "type": "integer"
+        },
+        "iat": {
+          "type": "integer"
+        },
+        "token_type": {
+          "const": "employee"
+        }
       }
     }
   }

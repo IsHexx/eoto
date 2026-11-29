@@ -61,7 +61,7 @@ paths:
       x-mcp-tool: sales.create_customer
       parameters:
         - $ref: "shared.yaml#/components/parameters/TenantId"
-        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+        - $ref: "shared.yaml#/components/parameters/EmployeeToken"
         - $ref: "shared.yaml#/components/parameters/ActorSource"
         - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
       requestBody:
@@ -154,7 +154,7 @@ paths:
       x-mcp-tool: sales.update_customer_communication
       parameters:
         - $ref: "shared.yaml#/components/parameters/TenantId"
-        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+        - $ref: "shared.yaml#/components/parameters/EmployeeToken"
         - $ref: "shared.yaml#/components/parameters/ActorSource"
         - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
         - $ref: "shared.yaml#/components/parameters/CustomerIdPath"
@@ -190,7 +190,7 @@ paths:
       x-mcp-tool: sales.stop_recording_customer
       parameters:
         - $ref: "shared.yaml#/components/parameters/TenantId"
-        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+        - $ref: "shared.yaml#/components/parameters/EmployeeToken"
         - $ref: "shared.yaml#/components/parameters/ActorSource"
         - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
         - $ref: "shared.yaml#/components/parameters/CustomerIdPath"
@@ -201,6 +201,39 @@ paths:
             application/json:
               schema:
                 $ref: "../schemas/sales.schema.json#/$defs/Customer"
+  /customers/{customer_id}/special-notes:
+    post:
+      tags: [客户]
+      operationId: addCustomerSpecialNote
+      summary: 添加特殊事项
+      description: 销售人员与服务交付人员在对话入口中确认后调用。特殊事项只能追加，不能修改或删除。客户交接时完整保留。
+      x-mcp-tool: sales.add_customer_special_note
+      parameters:
+        - $ref: "shared.yaml#/components/parameters/TenantId"
+        - $ref: "shared.yaml#/components/parameters/EmployeeToken"
+        - $ref: "shared.yaml#/components/parameters/ActorSource"
+        - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
+        - $ref: "shared.yaml#/components/parameters/CustomerIdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [category, content]
+              properties:
+                category:
+                  type: string
+                  enum: [sales, service, finance, other]
+                content:
+                  type: string
+      responses:
+        "201":
+          description: 已添加的特殊事项。
+          content:
+            application/json:
+              schema:
+                $ref: "../schemas/sales.schema.json#/$defs/SpecialNote"
   /customers/{customer_id}/sales-owner:
     put:
       tags: [客户]
@@ -210,7 +243,7 @@ paths:
       x-mcp-tool: sales.set_sales_owner
       parameters:
         - $ref: "shared.yaml#/components/parameters/TenantId"
-        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+        - $ref: "shared.yaml#/components/parameters/EmployeeToken"
         - $ref: "shared.yaml#/components/parameters/ActorSource"
         - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
         - $ref: "shared.yaml#/components/parameters/CustomerIdPath"
@@ -243,7 +276,7 @@ paths:
       x-mcp-tool: sales.create_contract
       parameters:
         - $ref: "shared.yaml#/components/parameters/TenantId"
-        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+        - $ref: "shared.yaml#/components/parameters/EmployeeToken"
         - $ref: "shared.yaml#/components/parameters/ActorSource"
         - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
       requestBody:
@@ -311,7 +344,7 @@ paths:
       x-mcp-tool: sales.confirm_contract
       parameters:
         - $ref: "shared.yaml#/components/parameters/TenantId"
-        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+        - $ref: "shared.yaml#/components/parameters/EmployeeToken"
         - $ref: "shared.yaml#/components/parameters/ActorSource"
         - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
         - name: contract_id
@@ -339,7 +372,7 @@ paths:
       x-mcp-tool: sales.request_void_contract
       parameters:
         - $ref: "shared.yaml#/components/parameters/TenantId"
-        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+        - $ref: "shared.yaml#/components/parameters/EmployeeToken"
         - $ref: "shared.yaml#/components/parameters/ActorSource"
         - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
         - name: contract_id
@@ -431,7 +464,7 @@ paths:
       x-mcp-tool: sales.record_renewal_follow_up
       parameters:
         - $ref: "shared.yaml#/components/parameters/TenantId"
-        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+        - $ref: "shared.yaml#/components/parameters/EmployeeToken"
         - $ref: "shared.yaml#/components/parameters/ActorSource"
         - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
         - name: contract_id
@@ -466,7 +499,7 @@ paths:
         每个周期性订单发布一条 sales_order.created 事件，事件中 imported 为 true。
       parameters:
         - $ref: "shared.yaml#/components/parameters/TenantId"
-        - $ref: "shared.yaml#/components/parameters/ActorEmployeeId"
+        - $ref: "shared.yaml#/components/parameters/EmployeeToken"
         - $ref: "shared.yaml#/components/parameters/ActorSource"
         - $ref: "shared.yaml#/components/parameters/IdempotencyKey"
       requestBody:
@@ -557,3 +590,12 @@ paths:
                           $ref: "../schemas/common.schema.json#/$defs/SalesOrderId"
                         error:
                           type: string
+security:
+  - serviceToken: []
+components:
+  securitySchemes:
+    serviceToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: 服务令牌。调用方子系统通过 eoto Core 的 issueServiceToken 获取。提供方校验签名、有效期与 aud。
